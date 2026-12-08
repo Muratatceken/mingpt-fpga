@@ -11,6 +11,7 @@ Bu paket danışman gözden geçirmesi içindir. Gözden geçirme sonucu (kabul 
 - `../D1.3_alt_sistem_ve_ariza_tanimi.md`: kanallar, dinamikler, parametreler, arıza sınıfları (üretilmiş)
 - `../D1.4_eylem_ve_guard_tablolari.md`: eylemler, modlar, guard öncelikleri, geçiş tablosu (üretilmiş)
 - `../D1.5_degerlendirme_protokolu.md`: ön kayıt — d tanımı, etiketleyici, bölümler, istatistik, karar süresi
+- `../V3_UYUM.md`: Proje Dosyası V3 hedefleri ile depo durumu, açık farklar
 - `fig_directed.png`: arıza sınıflarının yönlendirilmiş testleri
 - `fig_pairs.png`, `labeler_costs.md`: eşlenik çift örnekleri ve dal maliyetleri
 - `../../../sw/decision/manifests/*.json`: bölüm manifestleri (sha256, kabul oranları)
@@ -31,12 +32,14 @@ Bu paket danışman gözden geçirmesi içindir. Gözden geçirme sonucu (kabul 
 4. **Düşük kabul oranlı hücreler** (test, < %70): {'SEN/low/high/d32/D2': 0.683, 'SEN/low/high/d32/D3': 0.321, 'SEN/high/high/d32/D2': 0.634, 'SEN/high/high/d32/D3': 0.375, 'OC/low/low/d2/D3': 0.679}. Yüksek gürültü + d = 32 SEN hücrelerinde yüklü gerilim SoC ile kayarken takılı okuma sabit kalıyor; parametre seçim yanlılığı manifestte kayıtlı. Şablon revizyonu ya da kabul eşiği kararı gerekli.
 5. **Kart üzerinde kapalı döngü:** pilot ROM'dan açık döngü yeniden oynatmadır; kart üzerinde tesis modeli (RTL'de basit güç modeli) Proje II kararıdır.
 6. **RTL halka tamponu:** kayan pencere Python'da; RTL'de bant başlangıcı (j0) var, T = 256 ile 48 adımlık senaryolar sığıyor; uzun akış için halka tampon Proje II.
+7. **Proje Dosyası V3 ile farklar:** etiketleyici kaybı ve devamı, örneklem, FSM geçmiş derinliği, bağlam taraması (`../V3_UYUM.md` §4).
 
 ## Değişiklik kaydı
 
 | Tarih | Sürüm | Değişiklik | Veri/model etkisi |
 |---|---|---|---|
 | 21.11.2026 | v0.1 | ilk sözleşme | derlem v1 |
+| 08.12.2026 | v0.1 (belge) | Proje Dosyası V3'e uyum: D1.2 (H3), D1.5 (gerçekleme, ölçütler, istatistik, saat); açık farklar V3_UYUM.md | yok |
 
 ## Gözden geçirme kaydı
 

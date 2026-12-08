@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // tb_zoo_axi.sv -- system test of the AXI4-Lite engine (rtl/zoo/zoo_axi.sv),
-// doing exactly what the PYNQ driver does on the board (board/pynq_z2/zoo.py):
+// doing exactly what the PYNQ driver does on the board (archive/pynq_z2/board/pynq_z2/zoo.py):
 //   1. load a model through the LD_* registers (one 256-bit word per LD_GO),
 //   2. run every step of the golden vectors: TOK, POS, CTRL.start, poll STATUS,
 //      read every logit through the LOGIT window and check it, check ARGMAX,

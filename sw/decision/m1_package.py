@@ -205,6 +205,7 @@ def readme():
          "- `../D1.3_alt_sistem_ve_ariza_tanimi.md`: kanallar, dinamikler, parametreler, arıza sınıfları (üretilmiş)\n"
          "- `../D1.4_eylem_ve_guard_tablolari.md`: eylemler, modlar, guard öncelikleri, geçiş tablosu (üretilmiş)\n"
          "- `../D1.5_degerlendirme_protokolu.md`: ön kayıt — d tanımı, etiketleyici, bölümler, istatistik, karar süresi\n"
+         "- `../V3_UYUM.md`: Proje Dosyası V3 hedefleri ile depo durumu, açık farklar\n"
          "- `fig_directed.png`: arıza sınıflarının yönlendirilmiş testleri\n"
          "- `fig_pairs.png`, `labeler_costs.md`: eşlenik çift örnekleri ve dal maliyetleri\n"
          "- `../../../sw/decision/manifests/*.json`: bölüm manifestleri (sha256, kabul oranları)\n",
@@ -228,9 +229,12 @@ def readme():
          "5. **Kart üzerinde kapalı döngü:** pilot ROM'dan açık döngü yeniden oynatmadır; kart üzerinde tesis modeli "
          "(RTL'de basit güç modeli) Proje II kararıdır.\n"
          "6. **RTL halka tamponu:** kayan pencere Python'da; RTL'de bant başlangıcı (j0) var, T = 256 ile 48 adımlık "
-         "senaryolar sığıyor; uzun akış için halka tampon Proje II.\n",
+         "senaryolar sığıyor; uzun akış için halka tampon Proje II.\n"
+         "7. **Proje Dosyası V3 ile farklar:** etiketleyici kaybı ve devamı, örneklem, FSM geçmiş derinliği, bağlam "
+         "taraması (`../V3_UYUM.md` §4).\n",
          "## Değişiklik kaydı\n", md_table(["Tarih", "Sürüm", "Değişiklik", "Veri/model etkisi"],
-                                          [("21.11.2026", "v0.1", "ilk sözleşme", "derlem v1")]),
+                                          [("21.11.2026", "v0.1", "ilk sözleşme", "derlem v1"),
+                                           ("08.12.2026", "v0.1 (belge)", "Proje Dosyası V3'e uyum: D1.2 (H3), D1.5 (gerçekleme, ölçütler, istatistik, saat); açık farklar V3_UYUM.md", "yok")]),
          "\n## Gözden geçirme kaydı\n\n| Tarih | Gözden geçiren | Karar | Açık maddeler |\n|---|---|---|---|\n| | | | |\n"]
     with open(os.path.join(M1, "README.md"), "w") as f:
         f.write("\n".join(s))

@@ -1,5 +1,7 @@
 # Senin yapacakların
 
+> **Not (8 Aralık 2026):** Bu belge eski hedef PYNQ-Z2 ve Ekim 2026 makale planına göre yazıldı. Bitirme projesinin güncel tanımı Proje Dosyası V3'tür (uydu güç alt sistemi, Nexys A7-100T, MicroBlaze V). Güncel yapılacaklar ve sıra: [docs/decision/V3_UYUM.md](../../../docs/decision/V3_UYUM.md) §6. Vivado kurulumu (V1) ve depo hazırlığı geçerliliğini koruyor; PYNQ-Z2'ye özgü kart (K), güç (G) ve başvuru (Y) adımları güncel değil.
+
 Bu not, bu bilgisayarda (Apple M1, macOS) yapılamayan işleri anlatıyor. Bu işler bir x86 bilgisayarda Vivado çalıştırmayı, PYNQ-Z2 kartıyla ölçüm yapmayı, güç ölçmeyi ve makale başvurusunu kapsıyor. Bu Mac'te yapılabilecek her şey yapıldı ve depoda duruyor; aşağıdaki bölüm 0 neyin hazır olduğunu özetliyor.
 
 Sıra şöyle: **V (Vivado) → K (Kart) → G (Güç) → S (Sonuçları ekle) → Y (Yazım ve başvuru)**. Her adımın sonunda kontrol edebileceğin bir "beklenen çıktı" var. Bir adım beklenen çıktıyı vermezse "Sorun giderme" kısmına bak.

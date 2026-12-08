@@ -1,6 +1,6 @@
 """
-Independent re-check of the A5 realizability results and of the counterexamples in docs/10 (stdlib only,
-shares no code with theory_sat.py; items follow an external audit of docs/10, 28 Oct 2026).
+Independent re-check of the A5 realizability results and of the counterexamples in docs/09 (stdlib only,
+shares no code with theory_sat.py; items follow an external audit of docs/09, 28 Oct 2026).
 
     python3 witness_check.py [--tries 1000]                            -> model/fbseq/witness_check.json
 

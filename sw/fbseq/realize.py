@@ -1,5 +1,5 @@
 """
-Smallest state found for a one-level, fan-in-K realization of a group machine (docs/10 §5.3), by one
+Smallest state found for a one-level, fan-in-K realization of a group machine (docs/09 §5.3), by one
 construction that contains the earlier ones:
 
     python3 realize.py [--groups A5+PSL(2,7)] [--K 4,5,6,7] [--labelings 40]   -> model/fbseq/realize.json
@@ -9,7 +9,7 @@ coset O_i p in b_i = ceil(log2 [G:O_i]) bits and reads only itself and the lette
 Fiber: H ~ Z2^k, k toggle bits; the flip of fiber functional l is l(gamma(k, a)) + beta(k) + beta(k')
 (gauge = choice of transversal), and "reads only the core bits D" is linear over F2 in (beta, g), solved
 exactly (core_fiber.gf2_solve).  S = sum b_i + k, fan-in max(b_i + w, 1 + |D| + w).
-  H = 1            -> independent dense blocks (beta_{K,w}, docs/10 §5.1)
+  H = 1            -> independent dense blocks (beta_{K,w}, docs/09 §5.1)
   r = 1, O_1 = H   -> one dense coset core + fiber (core_fiber.py)
 Every code is rebuilt and its exact fan-in re-measured by brute force (core_fiber.deps_all style).
 Lower bound: S >= ceil(log2 |G|) (Myhill-Nerode).

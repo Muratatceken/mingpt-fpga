@@ -154,7 +154,7 @@ modelle aynı logit'leri verir (fark ≤ 2·10⁻⁶).
 yalnızca tek yollu LittleBit karta gider. Residual'a eklenen katmanlarda (wo, w2) iki yol da çalışabilir,
 çünkü iki yol da residual'a ayrı ayrı eklenir.
 
-**Kartta ölçülenler.** Değerler bütün kart tasarımı içindir: engine, sampler, VGA, 7-segment.
+**Kart tasarımı için hesaplananlar (simülasyon ve yerleşim; fiziksel kart ölçümü değil).** Değerler bütün kart tasarımı içindir: engine, sampler, VGA, 7-segment.
 
 - Test kaybı, kartın bit-exact olarak çalıştırdığı integer modelden gelir (`board.py eval`).
 - Weight belleği; weight ROM'larını ve çıkış başına parametreleri (bias, $m_0$, sh: 64 bit) içerir.

@@ -1,5 +1,5 @@
 """
-Transition codebook (docs/10_teori.md §5.4): each block of kb state bits owns m learned transformations of its
+Transition codebook (docs/09_teori.md §5.4): each block of kb state bits owns m learned transformations of its
 2^kb states; per step the input network only chooses one of them (log2 m control bits). In hardware every
 next-state bit is then one LUT over kb + log2 m inputs (kb=3, m=8: LUT6), whatever the transformations are.
 

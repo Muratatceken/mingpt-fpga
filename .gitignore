@@ -35,3 +35,5 @@ data/loghub/
 data/decision/
 model/decision/runs/
 mem/decision/*_rand/
+
+archive/pynq_z2/docs/WINDOWS_ADIMLAR.md

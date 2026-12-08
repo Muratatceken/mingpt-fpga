@@ -1,5 +1,5 @@
 """
-Coset core + Z2^k fiber realizations of group machines (docs/10 §5.3), for several groups.
+Coset core + Z2^k fiber realizations of group machines (docs/09 §5.3), for several groups.
 
     python3 core_fiber.py [--tries 300] [--labelings 300] [--groups A5+S4]   -> model/fbseq/core_fiber.json
     python3 core_fiber.py --export     dense / lemma / gauge / positional codes  -> model/fbseq/group_codes.json

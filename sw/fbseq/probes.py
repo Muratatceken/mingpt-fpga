@@ -1,5 +1,5 @@
 """
-Controls suggested by the theory review (docs/10_teori.md §7-8).
+Controls suggested by the theory review (docs/09_teori.md §7-8).
 
     python3 probes.py a5embed                  the A5 tracker written into the very model class that is trained
                                                (fbseq.Gated, 3-bit blocks, gate MLPs): exact tables, head trained

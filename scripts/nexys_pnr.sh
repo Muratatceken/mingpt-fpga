@@ -3,7 +3,7 @@
 # -> fasm2frames -> xc7frames2bit. Tools from scripts/xc7_toolchain.sh ($XC7_DIR, default ~/tools/xc7).
 #   scripts/nexys_pnr.sh <model> [MHz]      (mem/nexys/<model>/ from sw/zoo/board.py export; MHz = core clock, 50)
 #   DSP=1  map multipliers to DSP48E1. Default: LUTs (-nodsp), the netlist that scripts/nexys_netlist_sim.sh proves
-#          bit-exact. With DSP48E1, Yosys 0.69 drops the sign extension of the requantiser product (docs/05, sec. 6),
+#          bit-exact. With DSP48E1, Yosys 0.69 drops the sign extension of the requantiser product (docs/04, sec. 6),
 #          so a DSP=1 bitstream computes wrong tokens; use it for timing/resources only.
 #   BIT=0  stop after routing (Fmax and utilisation only).
 #   As scripts/vivado_nexys_a7.tcl: if timing fails at 50 MHz the design is rebuilt at 25 MHz (FALLBACK=0: no

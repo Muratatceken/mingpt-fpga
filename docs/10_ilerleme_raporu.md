@@ -4,9 +4,9 @@
 
 **İlgili belgeler:**
 
-- `docs/08_case_arastirmasi.pdf`: case araştırması;
-- `docs/09_faz0.pdf`: Faz 0 sonuçları;
-- `docs/10_teori.pdf`: teori çerçevesi.
+- `docs/07_case_arastirmasi.pdf`: case araştırması;
+- `docs/08_faz0.pdf`: Faz 0 sonuçları;
+- `docs/09_teori.pdf`: teori çerçevesi.
 
 **Kod ve sonuçlar:** `sw/fbseq/`, `model/fbseq/*.json`, `scripts/`.
 
@@ -42,7 +42,7 @@
 
 - Sunuma eklendi: slayt 2 ("dört soru, dört cevap") ve yeni slayt 46 (kaybın kaynağı ve CPU karşılaştırması). Commit `bee67be`.
 
-### 2.2 Case araştırması (`docs/08`, commit `9f6939a`)
+### 2.2 Case araştırması (`docs/07`, commit `9f6939a`)
 Dört paralel araştırma (sıkıştırma, CAN bus, sertifikasyon, rakip platformlar) ve bir puanlama matrisi:
 
 - **Ana case: kayıpsız sıkıştırma.** Arithmetic coding'de encoder ve decoder olasılığı bit bit aynı hesaplamak zorunda. Float modeller bunu farklı donanımlarda garanti edemiyor (Ballé 2019, llama-zip, NNCP v2). Bizim bit-exact integer engine'imiz bunu yapısı gereği sağlıyor.
@@ -79,7 +79,7 @@ Bunun sonucunda:
 - **`sw/fbseq/loop_bench.py`:** döngü devrelerini Yosys + nextpnr ile place edip Fmax ölçüyor.
 
 ### 2.5 Faz 0 deneyleri
-Ayrıntı `docs/09_faz0.md`'de; özet:
+Ayrıntı `docs/08_faz0.md`'de; özet:
 
 1. **Döngü derinliği** (`loop.json`; 29 Ekim'de düzeltilmiş düzenekle): tek mux 668, 4:1 mux 694, 8:1 mux 486 MHz. State'e bağlı 1/2/3/4 seviye: 378 / 238 / 175 / 151 MHz. İlk ölçümde tek seviyeli döngülerin sınırını çıkış XOR ağacı koyuyordu (§2.10). **H1 tuttu.**
 2. **Cebirsel görevler** (`synth.json`, 3 seed): set/keep → flag; + toggle → parity; 2 bit → mod 3; 3 bit → A5'te 0,32. Sıralama teoriyle bire bir. **H2 tuttu.**
@@ -105,7 +105,7 @@ Ayrıntı `docs/09_faz0.md`'de; özet:
    - **A5:** softhard 4 koşunun 2'si, test edilen 64 ve 256 uzunlukta %100; baştan hard 8 koşunun hiçbiri 0,13'ü geçmiyor.
    - **Ödünleşim (denenen reçetelerle):** dil modelinde baştan Boolean en iyi; A5'te başarılı olan yalnız softhard. Başka reçetelerin başarısız olacağı gösterilmedi.
 
-### 2.6 Teori (`docs/10_teori.md`; commit'ler `1c348ab`, `f45da5e`)
+### 2.6 Teori (`docs/09_teori.md`; commit'ler `1c348ab`, `f45da5e`)
 - **Biçimsel model:** K-LUT recurrent devre, block-local yapı, maliyet dörtlüsü (S, D, L, R).
 - **Bilinen ve atıflı:** cascade'in iteration bound'u (Leiserson–Saxe, Thm 11), grup word problem'leri için encoding'ler, Myhill–Nerode alt sınırı.
 - **Bizim sonuçlarımız (A5 küçük vakası):**
@@ -159,7 +159,7 @@ Ayrıntı `docs/09_faz0.md`'de; özet:
 - LUT fan-in kısıtlı en küçük grup gerçekleştirmeleri.
 
 ### 2.8 Bağımsız denetim (29 Ekim)
-`docs/10` ve bu rapor dışarıdan denetlendi. Denetimin bütün sayısal kontrolleri burada ayrıca yeniden üretildi: `sw/fbseq/witness_check.py` → `model/fbseq/witness_check.json`. Bu script z3 kullanmıyor ve `theory_sat.py` ile kod paylaşmıyor.
+`docs/09` ve bu rapor dışarıdan denetlendi. Denetimin bütün sayısal kontrolleri burada ayrıca yeniden üretildi: `sw/fbseq/witness_check.py` → `model/fbseq/witness_check.json`. Bu script z3 kullanmıyor ve `theory_sat.py` ile kod paylaşmıyor.
 
 **Doğrulanan çekirdek:**
 
@@ -187,11 +187,11 @@ Ayrıntı `docs/09_faz0.md`'de; özet:
 **Denetimin ötesinde bizim bulduklarımız:**
 
 - **SAT tanığının yapısı genellendi.** Tanık, 15 durumlu bir coset core (V4'ün coset'leri) ve iki koşullu toggle'dan oluşuyor; bunu denetim fark etti. Biz bunu bir lemmaya çevirdik: H ≅ Z₂ᵏ için tek seviyede S = ⌈log₂|G|⌉ bit, yani her zaman alt sınır; fan-in ≤ S − k + 1 + w. Transversal seçimi 𝔽₂ üzerinde lineer bir sistem; çözülünce fan-in S + w − k'ya iniyor. A5'te 300 etiketlemenin 300'ü fan-in 6 verdi; SAT'ın 6 344 saniyesine karşı milisaniyeler. PSL(2,7) 8 bit / fan-in 8, A6 9 / 9. S₄'te 5 bit / fan-in 4'e kadar iniyor (`core_fiber.py`). İlk sürümdeki "K = 6 yalnız özel etiketlemelerle" ifadesi yanlıştı: nadir olan rastgele transversal'in doğru çıkmasıydı.
-- **zstd başlığı.** zstd her 256 byte'lık pakete 10 byte frame başlığı yazıyor; bu ~0,31 bpb ediyor. LM'ye coder sonlandırması eklenip zstd'den başlığın çıkarılabilir kısmı düşüldüğünde avantaj B için %7–14, GRU için %15–21. Ayrıntı `docs/09` §4.
-- **Checkpoint probe'larında iki ölçüm hatası.** Head'i yeniden eğitme, eğitimdeki reçeteyi kullanmıyordu. Gecikmeli okumada "yakın byte'lardan zaten tahmin edilebilir" kontrolü yoktu. İkisi düzeltildi ve yeniden koşuldu (`docs/10` §8).
+- **zstd başlığı.** zstd her 256 byte'lık pakete 10 byte frame başlığı yazıyor; bu ~0,31 bpb ediyor. LM'ye coder sonlandırması eklenip zstd'den başlığın çıkarılabilir kısmı düşüldüğünde avantaj B için %7–14, GRU için %15–21. Ayrıntı `docs/08` §4.
+- **Checkpoint probe'larında iki ölçüm hatası.** Head'i yeniden eğitme, eğitimdeki reçeteyi kullanmıyordu. Gecikmeli okumada "yakın byte'lardan zaten tahmin edilebilir" kontrolü yoktu. İkisi düzeltildi ve yeniden koşuldu (`docs/09` §8).
 
 ### 2.9 Teori: birleşik yapı ve beş grupta FPGA ölçümü (29 Ekim akşam)
-`docs/10` §5.3–5.4; kod `sw/fbseq/core_fiber.py`, `realize.py`, `loop_bench.py` (gc: türü).
+`docs/09` §5.3–5.4; kod `sw/fbseq/core_fiber.py`, `realize.py`, `loop_bench.py` (gc: türü).
 
 - **Birleşik yapı.** Core, H ≅ Z₂ᵏ'yi içeren alt grupların coset bloklarından kuruluyor (∩Oᵢ = H). Fiber, Z₂ᵏ toggle'larından oluşuyor ve gauge'u 𝔽₂ üzerinde lineer çözülüyor. Doğruluğu ispatlı. Bağımsız bloklar ve tek core + fiber bu yapının özel durumları.
 - **Bulunan en küçük state** (her kod kaba kuvvetle ve Verilog simülasyonuyla doğrulandı):
@@ -213,7 +213,7 @@ Ayrıntı `docs/09_faz0.md`'de; özet:
   - Sonuç: teorinin donanımdaki karşılığı önce LUT6 eşiği. Eşiğin altında state biti sayısı Fmax'i değil, LUT ve register sayısını etkiliyor.
 
 ### 2.10 İkinci denetim: karşı örnekler, yapıcı teorem, ölçüm düzeltmesi (29 Ekim gece)
-Denetim çıktıları burada bağımsız olarak yeniden üretildi; ayrıntı `docs/10` §5.3–5.4 ve §8.
+Denetim çıktıları burada bağımsız olarak yeniden üretildi; ayrıntı `docs/09` §5.3–5.4 ve §8.
 
 **Düzeltmeler (hepsi doğru, hepsi uygulandı):**
 
@@ -244,7 +244,7 @@ Denetim çıktıları burada bağımsız olarak yeniden üretildi; ayrıntı `do
 
 **Grup tasarımları yeniden ölçüldü** (§2.9'daki sayılar güncel). K ≤ 6 tasarımları 420–540'tan 599–669 MHz'e çıktı; K > 6 tasarımlarının sınırı zaten döngüydü, değerleri az değişti.
 
-**Öğrenme: doğru dönüşümleri bulmak mı, seçmek mi?** Denetimin önerdiği ayrıştırma (`docs/10` §7; 48 koşu: 40 codebook + 8 B_block3):
+**Öğrenme: doğru dönüşümleri bulmak mı, seçmek mi?** Denetimin önerdiği ayrıştırma (`docs/09` §7; 48 koşu: 40 codebook + 8 B_block3):
 
 - Dönüşümler inşadan sabit, yalnız seçim ağı ve head öğreniyor:
   - yalnız 3 doğru dönüşüm: softhard 4/4;
@@ -264,7 +264,7 @@ Denetim çıktıları burada bağımsız olarak yeniden üretildi; ayrıntı `do
   - Doymuş sigmoid başlangıcı tek başına açıklama değil. Codebook (doğrudan tablo parametreleri) ile B_block3 (gate ağından üretilen tablolar, 2/4) arasındaki fark parametrelemede; bu bir hipotez.
 
 ### 2.11 A5'te fan-in 5 ile 6 bit (30 Ekim)
-`docs/10` §5.3; kod `theory_sat.py --coding … --core 4`, denetim `witness_check.py` (`sat5`).
+`docs/09` §5.3; kod `theory_sat.py --coding … --core 4`, denetim `witness_check.py` (`sat5`).
 
 - **Sonuç.** Kontrol girişleri seçilebilir sayılınca (Tanım 1) A5, fan-in 5 ile 6 bitte gerçekleşiyor. Bilgi alt sınırı 6 olduğu için bu sıkı: A5'te tek seviyede en az state K = 5'te de K = 6'da da 6 bit.
 - **Nasıl bulundu.** Kısıtsız SAT, üç harf kodlamasında da 6 saatte unknown'da kaldı. Arama "ilk 4 bit V4 coset'inin fonksiyonu" kısıtıyla daraltılınca z3 tanığı 578 s (b = 00) ve 692 s (e = 00) içinde buldu. a = 00 kodlamasında 1 saatte unknown: orada hiçbir kontrol biti a'yı {b, e}'den ayırmıyor.
@@ -357,7 +357,7 @@ Denetim çıktıları burada bağımsız olarak yeniden üretildi; ayrıntı `do
 | Commit | İçerik |
 |---|---|
 | `bee67be` | CPU baseline, sunum slayt 2 ve 46 |
-| `9f6939a` | Case araştırması (`docs/08`) |
+| `9f6939a` | Case araştırması (`docs/07`) |
 | `985fbba` | `sw/fbseq` altyapısı, GPU sürümü, Colab script'i, döngü ölçümleri, baseline'lar |
 | `1c348ab` | Teori belgesi, A5 gerçekleştirmeleri, SAT, soft–hard deneyi, kararlı relaxation |
 | `f45da5e` | Faz 0 belgesi, düzeltilmiş hard-aware sonuçları, codebook modeli |

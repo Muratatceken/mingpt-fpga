@@ -6,7 +6,7 @@ Smallest state for a one-level feedback realization of the A5 word problem (prob
     python3 theory_sat.py --K 5 --S 6-6 --coding 0,1,2 --out sat_a5_ctrl_a.json
         control inputs chosen per next bit (|D_j| + |C_j| <= K) for the letter coding a=00, b=01, e=10
     python3 theory_sat.py --K 5 --S 6-6 --coding 1,0,2 --core 4 --out sat_a5_k5.json
-        and bits 0..3 constant on the right cosets V4 p (a coset core, docs/10 §5.3)
+        and bits 0..3 constant on the right cosets V4 p (a coset core, docs/09 §5.3)
 Question: is there an injective encoding e: A5 -> {0,1}^S such that, for every letter a of the task
 alphabet (two generators and the identity, control word of w = 2 bits), every next-state bit j is a
 function of the control word and of at most K - w state bits D_j?  Then each next-state bit is one

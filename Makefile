@@ -79,7 +79,7 @@ zoo-arith:         # exhaustive / random tests of the divider and square root
 zoo-dse:           # GEMV lane count P = 8, 16, 32 -> model/zoo/dse.json
 	cd sw/zoo && $(PYTHON) dse.py
 
-# ---------------- Nexys A7-100T: the model runs on the FPGA (board/nexys_a7, docs/05_nexys_a7.md) ----------------
+# ---------------- Nexys A7-100T: the model runs on the FPGA (board/nexys_a7, docs/04_kart.md) ----------------
 MODEL ?= stories260k
 NEXYS_MODELS = bigram mlp rnn gru bow gpt2 microgpt llama nanochat stories260k ts_gpt2 ts_gru ts_llama ts_microgpt ts_nanochat
 MHZ ?= 50

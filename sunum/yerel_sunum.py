@@ -3,7 +3,7 @@
 konuşma metni üretir.
 
   python3 sunum/yerel_sunum.py sunum/uygulama          -> sunum.html, konusma_metni.md
-  python3 sunum/yerel_sunum.py --md docs/07_yol_haritasi.md -> docs/07_yol_haritasi.pdf (tek bir Markdown)
+  python3 sunum/yerel_sunum.py --md docs/06_yol_haritasi.md -> docs/06_yol_haritasi.pdf (tek bir Markdown)
   python3 sunum/yerel_sunum.py sunum/uygulama --pdf    -> ayrıca sunum.pdf, konusma_metni.pdf (Chrome headless);
                                                           klasördeki terimler.md ve konusma_notlari.md de PDF olur
 

@@ -747,7 +747,7 @@ k ≤ 4'te hedef pencerenin içinde, bu yüzden kontrol neredeyse tam. k ≥ 8'd
 - Boolean mux monoidinin scan ile eğitimi;
 - A5 gibi gruplar için LUT fan-in kısıtlı en küçük gerçekleştirme sınırları (§5).
 
-Ayrıntılı künyeler: `docs/08_case_arastirmasi.md`, `paper/related_work_2026.md` ve Faz 0 belgesinin kaynakçası.
+Ayrıntılı künyeler: `docs/07_case_arastirmasi.md`, `paper/related_work_2026.md` ve Faz 0 belgesinin kaynakçası.
 
 ---
 

@@ -1,6 +1,26 @@
 # minGPT → FPGA: Tamsayı Transformer Çıkarım Hızlandırıcısı
 
-Bitirme projesi. Karpathy'nin [minGPT](https://github.com/karpathy/minGPT) modeli eğitilir, yalnızca
+## Bitirme projesi: Uydu Güç Arızalarında FPGA Üzerinde Küçük Dil Modeliyle Eylem Seçimi ve Donanım Maliyetinin Karşılaştırılması
+
+Projenin resmî tanımı **Proje Dosyası V3**'tür (Aralık 2026). Basitleştirilmiş bir uydu güç alt sisteminde
+(batarya, yük, sıcaklık; üç arıza sınıfı, dört eylem) eşik kuralı, geçmiş tutan durum makinesi, GRU ve küçük
+bir LM, son ölçümü aynı fakat geçmişi farklı eşlenik senaryolarda karşılaştırılır. Öğrenen modeller INT8'e
+nicemlenir. Her yöntem Nexys A7-100T'de hem RTL hem MicroBlaze V yazılımı olarak gerçeklenir; bütün öneriler
+bağımsız bir RTL güvenlik denetleyicisinden geçer. Ölçülenler: olay mesafesine göre karar kalitesi, kaynak,
+gecikme, titreşim ve karar başına enerji.
+
+- **Kod:** `sw/decision/` (simülatör, etiketleyici, eşlenik çiftler, eğitim, dışa aktarma), `rtl/decision/`
+  (güvenlik denetleyicisi, kural, FSM, decision_top, kart öz-testi), `make dec-*`.
+- **Belgeler:** `docs/decision/` (D1.1–D1.5, D4, Proje I raporu). V3 hedeflerinin durumu, takvim eşleştirmesi
+  ve V3 metniyle uygulama arasındaki açık farklar: [docs/decision/V3_UYUM.md](docs/decision/V3_UYUM.md).
+- **Durum (8 Aralık 2026):** simülatör, etiketleyici, dört yöntem, güvenlik denetleyicisi ve LM/GRU'nun
+  RTL'de bit-exact gerçeklemesi hazır; karar kalitesi sonuçları yalnız doğrulama bölümünde. Eksik: GRU'nun
+  hls4ml gerçeklemesi, MicroBlaze V gerçeklemeleri, Vivado sentezi ve xsim doğrulaması, fiziksel kart ölçümleri.
+
+Aşağıdaki minGPT motoru ve Karpathy model ailesi bu projenin **ön çalışmasıdır**: LM'in donanım maliyetini
+ölçmeyi sağlayan mikrokodlu motor buradan gelir.
+
+**Ön çalışma: minGPT motoru.** Karpathy'nin [minGPT](https://github.com/karpathy/minGPT) modeli eğitilir, yalnızca
 tamsayı aritmetiğine (INT8/INT16) dönüştürülür ve SystemVerilog ile yazılmış bir FPGA hızlandırıcısında
 çalıştırılır. Donanım, Python'daki tamsayı referans modeliyle **bit düzeyinde aynı** sonucu üretir.
 
@@ -13,7 +33,7 @@ tamsayı aritmetiğine (INT8/INT16) dönüştürülür ve SystemVerilog ile yaz�
 | RTL doğrulaması | 729 dizi × 11 decode adımı = 8019 adımın tamamı **bit-exact** |
 | Performans | 14 544 çevrim/token → 100 MHz'de 145 µs/token (GEMV verimi %98) |
 | Bellek | 83 KB INT8 ağırlık (BRAM), 3 KB KV önbelleği |
-| Hedef kart | **Nexys A7-100T** (Artix-7 xc7a100t): model kartta tek başına çalışır, sonuç VGA monitörde ([docs/05_nexys_a7.md](docs/05_nexys_a7.md)) |
+| Hedef kart | **Nexys A7-100T** (Artix-7 xc7a100t): model kartta tek başına çalışır, sonuç VGA monitörde ([docs/04_kart.md](docs/04_kart.md)) |
 
 **Nexys A7-100T: model kartın üzerinde, bilgisayarsız.**
 
@@ -27,9 +47,10 @@ tamsayı aritmetiğine (INT8/INT16) dönüştürülür ve SystemVerilog ile yaz�
   çipe yerleşti ve çalıştığı clock'ta zamanlamayı tutuyor: bigram, mlp, rnn 50 MHz (66–71 MHz Fmax),
   diğerleri 25 MHz (transformer'larda Fmax 26–31 MHz). ts_gpt2 ve ts_microgpt yerleşemedi (RAMB18
   bölünmesi). Kritik yol engine'in tek cycle'lık "tampondan oku → çarp → yaz" yolu.
-- stories260K kartta 25 MHz'te 496 token/s üretiyor (256 token'lık hikâye yarım saniye); BRAM'in %72'si.
+- stories260K kart tasarımında 25 MHz'te 496 token/s üretir (256 token'lık hikâye yarım saniye; simülasyondaki
+  çevrim sayısından hesaplandı, fiziksel kart ölçümü değil); BRAM'in %72'si.
 
-Ayrıntılar: [docs/05_nexys_a7.md](docs/05_nexys_a7.md). Kısa yol: `make nexys-sim MODEL=stories260k`,
+Ayrıntılar: [docs/04_kart.md](docs/04_kart.md). Kısa yol: `make nexys-sim MODEL=stories260k`,
 bitstream için `make nexys-pnr MODEL=stories260k` (açık kaynak, Mac; önce bir kez `make xc7-toolchain`)
 ya da `make nexys-bit MODEL=stories260k` (Vivado).
 
@@ -38,14 +59,14 @@ ya da `make nexys-bit MODEL=stories260k` (Vivado).
 
 - **Engine:** 1-bit weight'li bir matris-vektör birimi (GEMVB, 64 toplama/çıkarma hattı, DSP yok) ve
   SCALE op'u eklendi. Larq tarzı binary modeller ve tek yollu LittleBit aynı birimde çalışır.
-- **Kartta bit-exact çalışan düşük bitli modeller:**
+- **Kart tasarımı simülasyonunda bit-exact çalışan düşük bitli modeller:**
   - binary GPT-2: 1,75 kat hızlı, +0,03 nat;
   - LittleBit makemore MLP: 0,59 BPW, 3,6 kat hızlı, 4,9 kat küçük, +0,16 nat;
   - binary stories260K: 1,8 kat hızlı, BRAM %72 → %41, +0,64 nat.
 - **Bulgu:** LittleBit'in scale vektörleri dar katmanlarda (d ≤ 64) weight başına ~0,5–1 bit tutuyor;
   bu yüzden LittleBit ancak geniş katmanlarda binary'yi geçiyor.
 
-Ayrıntılar: [docs/06_dusuk_bit.md](docs/06_dusuk_bit.md).
+Ayrıntılar: [docs/05_dusuk_bit.md](docs/05_dusuk_bit.md).
 
 **Karpathy model ailesi (Kısım IV):** dokuz mimari (Bigram, MLP, RNN, GRU, BoW, GPT-2, microgpt,
 Llama 2, nanochat) `names.txt` üzerinde ~50K parametreyle eğitildi, INT8'e çevrildi ve **tek bir
@@ -74,14 +95,18 @@ tamsayı referansla **bit-exact**; RTL, referansla token token aynı 200 tokenl�
    tamsayı LayerNorm/Softmax/GELU türetmeleri ve ispatlar (Samuelson sınırı, dışbükeylik, taşma sınırları).
 2. [docs/02_mimari.md](docs/02_mimari.md): Donanım mimarisi, GEMV dataflow'u, bellek haritası, çevrim analizi.
 3. [docs/03_dogrulama.md](docs/03_dogrulama.md): Doğrulama metodolojisi ve sonuçları.
-4. [docs/04_kart.md](docs/04_kart.md): Eski hedef PYNQ-Z2, yerleşik öz-test.
-5. [docs/05_nexys_a7.md](docs/05_nexys_a7.md): **Nexys A7-100T**: model kartta tek başına çalışır (VGA, sampling, kart üstü kontrol), Mac'te tam kart simülasyonu, Vivado/openFPGALoader ile programlama.
-6. [docs/06_dusuk_bit.md](docs/06_dusuk_bit.md): **Düşük bitli weight'ler**: Larq tarzı binary/ternary ve LittleBit QAT sonuçları, LittleBit'in küçük modellerde BPW sınırı, engine'deki 1-bit GEMV (GEMVB) ve SCALE, kartta ölçülen hız/bellek/kalite.
-7. [docs/07_yol_haritasi.pdf](docs/07_yol_haritasi.pdf): **Q1 dergi yol haritası**: hedef dergiler, literatür boşlukları, üç araştırma hattı, ölçüm ve zaman planı. Literatür taraması: [paper/related_work_2026.md](paper/related_work_2026.md).
-8. [docs/08_case_arastirmasi.pdf](docs/08_case_arastirmasi.pdf): **Case araştırması**: projenin çözdüğü problem (deterministik LM ile kayıpsız telemetri/log sıkıştırma; aynı modelle anomali tespiti), mevcut çözümler, farkımız, başarı kriterleri ve rota.
-9. [docs/09_faz0.pdf](docs/09_faz0.pdf): **Faz 0 sonuçları**: döngü derinliği ve Fmax, cebirsel görevler, A5 gerçekleştirmeleri, Loghub byte LM (sözlüklü zstd'ye karşı), soft–hard farkı ve hard-aware eğitim.
-10. [docs/10_teori.pdf](docs/10_teori.pdf): **Teori çerçevesi**: geri besleme kısıtlı sıralı hesaplama; realizability (A5 için tek LUT seviyesinde en az 6 bit, block-local 7 bit), learnability (soft–hard farkı, hard-forward eğitim) ve stability (hata rekürsiyonu, 𝔽₂ eşitliği); literatürdeki konum.
-11. [docs/11_ilerleme_raporu.pdf](docs/11_ilerleme_raporu.pdf): **İlerleme raporu (27–28 Ekim 2026)**: case arayışından geri besleme kısıtlı sıralı hesaplamaya; kronoloji, sonuçlar, iddia edilebilenler, hatalar ve düzeltmeler, sıradaki işler.
+4. [docs/04_kart.md](docs/04_kart.md): **Nexys A7-100T**: model kartta tek başına çalışır (VGA, sampling, kart üstü kontrol), Mac'te tam kart simülasyonu, Vivado/openFPGALoader ile programlama.
+5. [docs/05_dusuk_bit.md](docs/05_dusuk_bit.md): **Düşük bitli weight'ler**: Larq tarzı binary/ternary ve LittleBit QAT sonuçları, LittleBit'in küçük modellerde BPW sınırı, engine'deki 1-bit GEMV (GEMVB) ve SCALE, kart tasarımında hesaplanan hız/bellek/kalite.
+6. [docs/06_yol_haritasi.pdf](docs/06_yol_haritasi.pdf): **Q1 dergi yol haritası**: hedef dergiler, literatür boşlukları, üç araştırma hattı, ölçüm ve zaman planı. Literatür taraması: [paper/related_work_2026.md](paper/related_work_2026.md).
+7. [docs/07_case_arastirmasi.pdf](docs/07_case_arastirmasi.pdf): **Case araştırması**: projenin çözdüğü problem (deterministik LM ile kayıpsız telemetri/log sıkıştırma; aynı modelle anomali tespiti), mevcut çözümler, farkımız, başarı kriterleri ve rota.
+8. [docs/08_faz0.pdf](docs/08_faz0.pdf): **Faz 0 sonuçları**: döngü derinliği ve Fmax, cebirsel görevler, A5 gerçekleştirmeleri, Loghub byte LM (sözlüklü zstd'ye karşı), soft–hard farkı ve hard-aware eğitim.
+9. [docs/09_teori.pdf](docs/09_teori.pdf): **Teori çerçevesi**: geri besleme kısıtlı sıralı hesaplama; realizability (A5 için tek LUT seviyesinde en az 6 bit, block-local 7 bit), learnability (soft–hard farkı, hard-forward eğitim) ve stability (hata rekürsiyonu, 𝔽₂ eşitliği); literatürdeki konum.
+10. [docs/10_ilerleme_raporu.pdf](docs/10_ilerleme_raporu.pdf): **İlerleme raporu (27–28 Ekim 2026)**: case arayışından geri besleme kısıtlı sıralı hesaplamaya; kronoloji, sonuçlar, iddia edilebilenler, hatalar ve düzeltmeler, sıradaki işler.
+11. [docs/decision/V3_UYUM.md](docs/decision/V3_UYUM.md): **Bitirme projesi (Proje Dosyası V3)**: hedeflerin durumu, faaliyet takvimi eşleştirmesi, V3 ile uygulama arasındaki farklar ve sıradaki işler. Ayrıntılı belgeler `docs/decision/` altında.
+
+Belgeler 6–10 bitirme projesinin (V3) kapsamı dışındaki araştırma hatlarıdır; ön çalışma ve gelecek çalışma olarak tutulur.
+
+Eski hedef PYNQ-Z2 (kart seçimi, öz-test, PYNQ akışı): [archive/pynq_z2/](archive/pynq_z2/) altında arşivlendi.
 
 **Tarihsel gelişim raporu (PDF):** [report/gelisim/gelisim_raporu.pdf](report/gelisim/gelisim_raporu.pdf): 12–27 Ekim arasında projenin evre evre gelişimi (kararlar, sayılar, hatalar, dersler). `make gelisim` ile yeniden üretilir.
 
@@ -113,7 +138,7 @@ rtl/             SystemVerilog (sentezlenebilir)
   attention.sv     KV önbellekli nedensel çok-başlı dikkat
   div_seq.sv, isqrt_seq.sv, rom.sv
 board/nexys_a7/   Nexys A7-100T: lm_gen (üretim, sampling, detokenizer, terminal), vga_text, seg7, üst modül, XDC
-board/pynq_z2/    eski hedef PYNQ-Z2: üst modül ve pin kısıtları
+archive/pynq_z2/ eski hedef PYNQ-Z2: kart dosyaları, PYNQ'ya özgü Vivado betikleri ve belgeler (arşiv)
 tb/              testbench'ler (xsim ve Verilator uyumlu)
 mem/             (üretilir) ROM içerikleri ve altın test vektörleri
 scripts/         Vivado Tcl scriptleri (simülasyon, sentez), dosya listesi
@@ -158,10 +183,11 @@ make selftest     # çip üzeri öz-test (normal + hata enjeksiyonu)
 ```bash
 vivado -source scripts/vivado_sim.tcl                              # GUI: proje + xsim + dalga formu
 vivado -mode batch -source scripts/vivado_sim.tcl -tclargs 20      # batch: 20 dizi
-vivado -mode batch -source scripts/vivado_synth.tcl -tclargs xc7z020clg400-1 10
-vivado -mode batch -source scripts/vivado_build_pynq_z2.tcl         # PYNQ-Z2 bitstream
-vivado -mode batch -source scripts/vivado_program.tcl              # JTAG ile kartı programla
+vivado -mode batch -source scripts/vivado_synth.tcl -tclargs xc7a100tcsg324-1 10   # Nexys A7-100T yongası
 ```
+Nexys A7 bitstream'i ve programlama: [docs/04_kart.md](docs/04_kart.md) (`scripts/vivado_nexys_a7.tcl`,
+`scripts/vivado_program_nexys.tcl`). PYNQ-Z2 betikleri `archive/pynq_z2/scripts/` altında.
+
 Scriptler `rtl/gpt_pkg.sv`'nin `MEM_PATH`'i mutlak yol olan bir kopyasını `build/gen/` altında üretip
 onu derler. Bu yüzden depo başka bir bilgisayara klonlandığında ek bir ayar gerekmez.
 
@@ -210,4 +236,18 @@ Sonuçlar `model/fbseq/gpu/*.json` ve `/content/faz0_results.zip`'te; tablolar h
 - [ ] Engine'e pipeline: 50 MHz (transformer'lar bugün 25 MHz)
 - [ ] Yerleştirilen netlist'in 18 modelde simülasyonu; ts_gpt2 / ts_microgpt bellek düzeni
 - [ ] minGPT gpt-nano sıralama demosu kart tasarımında (19. model)
-- [ ] Q1 makale hatları: [docs/07_yol_haritasi.pdf](docs/07_yol_haritasi.pdf)
+- [ ] (Bitirme kapsamı dışında) Q1 makale hatları: [docs/06_yol_haritasi.pdf](docs/06_yol_haritasi.pdf)
+
+**Bitirme projesi (V3)** — ayrıntı ve sıra: [docs/decision/V3_UYUM.md](docs/decision/V3_UYUM.md) §6
+
+- [x] Güç alt sistemi, olay–eylem sözlüğü, güvenlik kuralları (Hedef 1)
+- [x] Arıza enjeksiyonlu simülatör, rollout etiketleyici, eşlenik çiftler, kural ve FSM (Hedef 2, kısmen)
+- [x] LM motorunun tamsayı referansla bit-exact doğrulanması, Verilator/Icarus (Hedef 3)
+- [x] GRU ve LM, 3 tohum; doğrulama bölümünde dört yöntem (Hedef 4, kısmen)
+- [ ] Danışman kararları: etiketleyici kaybı ve devamı, örneklem, FSM geçmiş derinliği, bağlam taraması (V3_UYUM §4)
+- [ ] OPSSAT-AD dağılımlarıyla gözlem modeli ayarı (Hedef 2)
+- [ ] Vivado xsim'de bit-exact tekrar (Hedef 3); Vivado sentezi ve yerleşimi, DSP'li Fmax, güç analizi
+- [ ] GRU'nun hls4ml ile gerçeklenmesi (Hedef 5)
+- [ ] Dört yöntemin MicroBlaze V b1/b2 gerçeklemeleri, gecikme ve titreşim (Hedef 6, H3)
+- [ ] Test bölümünün açılması, geçmiş ablasyonu, H1–H3 testleri, kalite–maliyet eğrisi (Hedef 4)
+- [ ] Kartta gecikme, titreşim, kaynak ve güç ölçümleri (Faaliyet 5)
