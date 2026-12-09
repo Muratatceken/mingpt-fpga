@@ -196,6 +196,8 @@ def readme():
     man = {s: json.load(open(os.path.join(ROOT, "sw", "decision", "manifests", f"{s}_manifest.json")))
            for s in ("val", "test", "train")}
     low = {k: v["rate"] for k, v in man["test"]["acceptance"].items() if v["rate"] < SCN["acceptance_min_rate"]}
+    log = json.load(open(os.path.join(ROOT, "sw", "decision", "spec", "changelog.json")))
+    rev = json.load(open(os.path.join(ROOT, "sw", "decision", "spec", "m1_review.json")))
     s = [f"# M1 — Şartname gözden geçirme paketi (WP1.6)\n\nTarih: 21 Kasım 2026 · Sözleşme sha256 `{contract_hash()}`\n",
          "Bu paket danışman gözden geçirmesi içindir. Gözden geçirme sonucu (kabul / açık maddeler) bu dosyanın sonundaki "
          "kayda işlenir; yalnız toplantı yapılması tamamlanma sayılmaz (WP1.6 tamamlanma ölçütü).\n",
@@ -232,10 +234,13 @@ def readme():
          "senaryolar sığıyor; uzun akış için halka tampon Proje II.\n"
          "7. **Proje Dosyası V3 ile farklar:** etiketleyici kaybı ve devamı, örneklem, FSM geçmiş derinliği, bağlam "
          "taraması (`../V3_UYUM.md` §4).\n",
-         "## Değişiklik kaydı\n", md_table(["Tarih", "Sürüm", "Değişiklik", "Veri/model etkisi"],
-                                          [("21.11.2026", "v0.1", "ilk sözleşme", "derlem v1"),
-                                           ("08.12.2026", "v0.1 (belge)", "Proje Dosyası V3'e uyum: D1.2 (H3), D1.5 (gerçekleme, ölçütler, istatistik, saat); açık farklar V3_UYUM.md", "yok")]),
-         "\n## Gözden geçirme kaydı\n\n| Tarih | Gözden geçiren | Karar | Açık maddeler |\n|---|---|---|---|\n| | | | |\n"]
+         "## Değişiklik kaydı\n\nKaynak: `sw/decision/spec/changelog.json`. Test bölümü açıldıktan sonra protokol değişmez.\n",
+         md_table(["Tarih", "Sürüm", "Değişiklik", "Veri/model etkisi"],
+                  [(e["date"], e["version"], e["change"], e["effect"]) for e in log["entries"]]),
+         "\n## Gözden geçirme kaydı\n\nKaynak: `sw/decision/spec/m1_review.json` (danışmanın yazılı kararından işlenir). "
+         "Kayıtta “kabul” olmadan `final_eval.py` test bölümünü açmaz.\n",
+         md_table(["Tarih", "Gözden geçiren", "Karar", "Açık maddeler"],
+                  [(e["date"], e["reviewer"], e["decision"], e["open_items"]) for e in rev["entries"]] or [("", "", "", "")])]
     with open(os.path.join(M1, "README.md"), "w") as f:
         f.write("\n".join(s))
 
@@ -253,4 +258,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    if sys.argv[1:] == ["readme"]:      # only re-render the README (change log / review record)
+        readme()
+    else:
+        main()

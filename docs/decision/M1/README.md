@@ -36,13 +36,18 @@ Bu paket danışman gözden geçirmesi içindir. Gözden geçirme sonucu (kabul 
 
 ## Değişiklik kaydı
 
+Kaynak: `sw/decision/spec/changelog.json`. Test bölümü açıldıktan sonra protokol değişmez.
+
 | Tarih | Sürüm | Değişiklik | Veri/model etkisi |
 |---|---|---|---|
 | 21.11.2026 | v0.1 | ilk sözleşme | derlem v1 |
 | 08.12.2026 | v0.1 (belge) | Proje Dosyası V3'e uyum: D1.2 (H3), D1.5 (gerçekleme, ölçütler, istatistik, saat); açık farklar V3_UYUM.md | yok |
+| 09.12.2026 | v0.2 | M3 seçim kuralı, ablasyon sonuçları görülmeden yazıldı. (1) Mimari ön kayıtta sabittir: LM 2 katman × 64 bant (etkin bağlam 127 token), GRU e = 48, H = 82. lm1, lmw32 ve gru_h56 yalnız ablasyon olarak raporlanır, aday değildir. (2) Aynı mimaride iki iyileştirme adaydır: OC ağırlıklı eğitim derlemiyle yeniden eğitim (v2) ve GRU'da 16 bit gizli durumla dışa aktarma. (3) v2, v1'in yerine ancak üç koşul birlikte sağlanırsa geçer: doğrulama çift doğruluğunun 3 tohum ortalaması en az 2 yüzde puan yüksek; hiçbir şablon × d hücresinde ortalama 2 yüzde puandan fazla düşüş yok (LM için d = 32 negatif kontrol hücreleri hariç); üç tohumda da float–INT8 karar uyuşması ≥ 0,99. (4) GRU 16 bit durumla dondurulur, ancak üç tohumda da uyuşma ≥ 0,99 ve INT8 doğruluğu float'tan en çok 0,5 yüzde puan düşükse; aksi halde v1 dışa aktarması kullanılır. (5) Her ailede üç tohumun hepsi dondurulur, çalıştırmanın son adımındaki kontrol noktası kullanılır (v1 ile aynı); seçimde test verisi kullanılmaz. | model seçimi; derlem değişmez |
 
 ## Gözden geçirme kaydı
 
+Kaynak: `sw/decision/spec/m1_review.json` (danışmanın yazılı kararından işlenir). Kayıtta “kabul” olmadan `final_eval.py` test bölümünü açmaz.
+
 | Tarih | Gözden geçiren | Karar | Açık maddeler |
 |---|---|---|---|
-| | | | |
+|  |  |  |  |
