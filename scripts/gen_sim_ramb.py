@@ -122,13 +122,13 @@ module {name} (
     else ra = (RWA > 0) ? rd(ka, RWA) : 72'h0;
     if (WWA > 0) begin                                  // TDP write on port A
       ka = waddr(ADDRARDADDR, WWA);
-      if (WWA >= 9)
+      if (WWA >= 9) begin                               // (begin/end: the else below belongs to this if)
         for (j = 0; j < WWA / 9; j = j + 1) if (WEA[j % {wea_w}]) begin
           md[ka * (WWA / 9) + j] <= (j < {dw // 8}) ? DIADI[8 * j +: 8] : 8'h0;
           mp[ka * (WWA / 9) + j] <= DIPADIP[j];
           if (WRITE_MODE_A == "WRITE_FIRST") begin ra[8 * j +: 8] = DIADI[8 * j +: 8]; ra[64 + j] = DIPADIP[j]; end
         end
-      else if (WEA[0])
+      end else if (WEA[0])
         for (j = 0; j < WWA; j = j + 1) begin
           b = ka * WWA + j;
           md[b / 8][b % 8] <= DIADI[j];
@@ -167,13 +167,13 @@ module {name} (
       rb = (RWB > 0) ? rd(kb, RWB) : 72'h0;
       if (WWB > 0) begin
         kb = waddr(ADDRBWRADDR, WWB);
-        if (WWB >= 9)
+        if (WWB >= 9) begin
           for (j = 0; j < WWB / 9; j = j + 1) if (WEBWE[j % {web_w}]) begin
             md[kb * (WWB / 9) + j] <= DIBDI[8 * j +: 8];
             mp[kb * (WWB / 9) + j] <= DIPBDIP[j];
             if (WRITE_MODE_B == "WRITE_FIRST") begin rb[8 * j +: 8] = DIBDI[8 * j +: 8]; rb[64 + j] = DIPBDIP[j]; end
           end
-        else if (WEBWE[0])
+        end else if (WEBWE[0])
           for (j = 0; j < WWB; j = j + 1) begin
             b = kb * WWB + j;
             md[b / 8][b % 8] <= DIBDI[j];
