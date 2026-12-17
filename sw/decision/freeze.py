@@ -71,9 +71,9 @@ def reexport(m):
         a, b = os.path.join("mem", "decision", m["export"], f), os.path.join("mem", "decision", tmp, f)
         if not os.path.exists(os.path.join(ROOT, a)):
             continue
-        if f == "zoo_pkg.sv":          # MEM_PATH names the export directory; everything else must be identical
+        if f == "zoo_pkg.sv":          # the export name (header comment, NAME, MEM_PATH) differs; the rest must not
             ta = open(os.path.join(ROOT, a)).read()
-            tb = open(os.path.join(ROOT, b)).read().replace(f"mem/decision/{tmp}", f"mem/decision/{m['export']}")
+            tb = open(os.path.join(ROOT, b)).read().replace(tmp, m["export"])
             res[f] = ta == tb
         else:
             res[f] = sha(a) == sha(b)
