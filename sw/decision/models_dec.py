@@ -78,6 +78,12 @@ SPECS = {
     "lm1": dict(cls="DecisionLlama", kwargs=dict(V=V_SIZE, T=P_ROPE, n_layer=1, n_embd=32, n_head=4, n_kv_head=2,
                                                   hidden=360, W=128)),
     "gru": dict(cls="RNN", kwargs=dict(V=V_SIZE, T=P_ROPE, n_embd=48, n_hidden=82, cell="gru")),
+    # WP3.6 ablations (V3 §4.5 context sweep 31 / 63 / 127 tokens; recurrent-state size). Not M3 candidates.
+    "lmw16": dict(cls="DecisionLlama", kwargs=dict(V=V_SIZE, T=P_ROPE, n_layer=2, n_embd=32, n_head=4, n_kv_head=2,
+                                                   hidden=168, W=16)),
+    "lmw32": dict(cls="DecisionLlama", kwargs=dict(V=V_SIZE, T=P_ROPE, n_layer=2, n_embd=32, n_head=4, n_kv_head=2,
+                                                   hidden=168, W=32)),
+    "gru_h56": dict(cls="RNN", kwargs=dict(V=V_SIZE, T=P_ROPE, n_embd=48, n_hidden=56, cell="gru")),
 }
 
 

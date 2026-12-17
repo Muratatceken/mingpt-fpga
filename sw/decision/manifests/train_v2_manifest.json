@@ -1,0 +1,18 @@
+{
+ "split": "train_v2",
+ "contract_sha256": "0b1ea82508605a72f9dfbb8c3f0e1ad9c8e463e5fa36c26b79e788067af99b6c",
+ "git": "bb0e9c2",
+ "created": "2026-12-17 10:13",
+ "base_X_sha256": "d0a6be8b5125a6672c30189ae87d0639ed10258499435f2c28d03c8321392886",
+ "recipe": "v1 corpus + 8000 free-running OC episodes (seed namespace train_v2_oc)",
+ "n_episodes": 28630,
+ "X_sha256": "000535049d88cab26b262ad3ed473b7b5327ef280b19468cc69b204beb69cde9",
+ "Y_sha256": "38717adde53079f93082d6259bd954f4f0c7e69508b00eba70ce97c218fb8d68",
+ "n_labels": 2153070,
+ "label_dist": [
+  988415,
+  120095,
+  315746,
+  728814
+ ]
+}

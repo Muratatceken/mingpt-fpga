@@ -66,7 +66,7 @@ def eval_pairs(model, seq, acc, meta, device, bs=480):
 def run_one(job):
     torch.set_num_threads(job["threads"])
     dev = job["device"]
-    z = np.load(os.path.join(DATA, "train", "train.npz"))
+    z = np.load(os.path.join(DATA, job["data"], "train.npz"))
     X = torch.from_numpy(z["X"].astype(np.int64))
     Y = torch.from_numpy(z["Y"].astype(np.int64))
     lens = (X != PAD).sum(1)
@@ -102,10 +102,10 @@ def run_one(job):
     os.makedirs(out_dir, exist_ok=True)
     stem = os.path.join(out_dir, f"{job['model']}_lr{lr:g}_s{job['seed']}")
     torch.save(model.state_dict(), stem + ".pt")
-    with open(os.path.join(DATA, "..", "..", "sw", "decision", "manifests", "train_manifest.json")) as f:
+    with open(os.path.join(DATA, "..", "..", "sw", "decision", "manifests", f"{job['data']}_manifest.json")) as f:
         man = json.load(f)
     rec = dict(model=job["model"], spec=spec, params=n_params(model), lr=lr, seed=job["seed"], steps=steps,
-               batch=bs, device=dev, val=ev, curve=curve, seconds=round(time.time() - t0, 1),
+               batch=bs, device=dev, val=ev, curve=curve, seconds=round(time.time() - t0, 1), data=job["data"],
                train_X_sha256=man["X_sha256"], recipe=dict(wd=WD, warmup=WARMUP, betas=BETAS, clip=CLIP))
     with open(stem + ".json", "w") as f:
         json.dump(rec, f, indent=1)
@@ -123,9 +123,10 @@ def main():
     ap.add_argument("--eval-every", type=int, default=500)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--jobs", type=int, default=1)
+    ap.add_argument("--data", default="train", help="training corpus under data/decision (train | train_v2)")
     a = ap.parse_args()
     jobs = [dict(model=a.model, tag=a.tag, lr=float(lr), seed=int(s), steps=a.steps, batch=a.batch,
-                 eval_every=a.eval_every, device=a.device, threads=max(1, 8 // max(1, a.jobs)))
+                 eval_every=a.eval_every, device=a.device, threads=max(1, 8 // max(1, a.jobs)), data=a.data)
             for lr in a.lrs.split(",") for s in a.seeds.split(",")]
     if a.jobs > 1:
         with get_context("spawn").Pool(a.jobs) as pool:

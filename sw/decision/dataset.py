@@ -25,8 +25,9 @@ from pairs import TEMPLATES, generate_cell
 from policies import FSMPolicy, RandomSafe, RulePolicy, Scripted
 from sim import NoiseBank, Plant, sample_params, seed_of
 
-OUT = os.path.join(ROOT, "data", "decision")
-MAN = os.path.join(ROOT, "sw", "decision", "manifests")
+# DEC_DATA_DIR / DEC_MANIFEST_DIR redirect the output (scripts/dec_benchmark.sh regenerates into a temporary tree)
+OUT = os.environ.get("DEC_DATA_DIR", os.path.join(ROOT, "data", "decision"))
+MAN = os.environ.get("DEC_MANIFEST_DIR", os.path.join(ROOT, "sw", "decision", "manifests"))
 SEVS, NOISES, DS = ("low", "high"), ("low", "high"), (2, 8, 16, 32)
 
 
@@ -182,8 +183,8 @@ class Mix:
         return np.select([self.beh == 0, self.beh == 1, self.beh == 3], [ar, af, ax], ar)
 
 
-def free_running(B, rng, tag, N=80):
-    P = sample_params(rng, B, train=True)
+def free_running(B, rng, tag, N=80, ftype=None):
+    P = sample_params(rng, B, ftype=ftype, train=True)
     bank = NoiseBank([seed_of(tag, b) for b in range(B)], N + 62)
     beh = _behaviour(B, rng)
     pol = Mix(B, beh, rng)
@@ -233,6 +234,33 @@ def pack_train(X, Y, L=512):
     return Xa, Ya
 
 
+# ---------------------------------------------------------------- v2 training corpus (WP3.6, changelog v0.3)
+N_OC_V2 = 8000
+
+
+def gen_train_v2(n_oc=N_OC_V2, chunk=2000):
+    """v1 corpus + n_oc free-running over-current episodes drawn from the contract distribution (70 % transient,
+    30 % intermittent; behaviour mix as v1) in a new seed namespace.  Diagnosis (docs/decision/sonuclar/
+    oc_diagnosis.json): after a single answered OC event the v1 corpus labels NORMAL only ~0.58 of the time,
+    because the OC template episodes contribute the first event of every intermittent member (50/50); the extra
+    episodes move that conditional towards the contract prior.  Validation and test are untouched."""
+    z = np.load(os.path.join(OUT, "train", "train.npz"))
+    with open(os.path.join(OUT, "train", "train_info.json")) as f:
+        info = json.load(f)
+    rng = np.random.default_rng(seed_of("train_v2_oc", "master"))
+    from sim import F_OC
+    X, Y, inf = [], [], []
+    for c0 in range(0, n_oc, chunk):
+        B = min(chunk, n_oc - c0)
+        x, y, i = free_running(B, rng, f"train_v2_oc/free/{c0}", ftype=F_OC)
+        X += x
+        Y += y
+        inf += [dict(d, kind="free_oc_v2") for d in i]
+        print(f"  v2 OC {c0 + B}/{n_oc}", flush=True)
+    Xa, Ya = pack_train(X, Y, L=z["X"].shape[1])
+    return np.concatenate([z["X"], Xa]), np.concatenate([z["Y"], Ya]), info + inf
+
+
 def main(which):
     t = time.time()
     if which in ("val", "all"):
@@ -258,6 +286,24 @@ def main(which):
         with open(os.path.join(MAN, "train_manifest.json"), "w") as f:
             json.dump(man, f, indent=1)
         print("train", len(X), "episodes", f"{time.time() - t:.0f}s")
+
+
+    if which == "train_v2":
+        Xa, Ya, info = gen_train_v2()
+        os.makedirs(os.path.join(OUT, "train_v2"), exist_ok=True)
+        np.savez_compressed(os.path.join(OUT, "train_v2", "train.npz"), X=Xa, Y=Ya)
+        with open(os.path.join(OUT, "train_v2", "train_info.json"), "w") as f:
+            json.dump(info, f)
+        with open(os.path.join(MAN, "train_manifest.json")) as f:
+            base = json.load(f)
+        man = dict(split="train_v2", contract_sha256=contract_hash(), git=git_rev(),
+                   created=time.strftime("%Y-%m-%d %H:%M"), base_X_sha256=base["X_sha256"],
+                   recipe=f"v1 corpus + {N_OC_V2} free-running OC episodes (seed namespace train_v2_oc)",
+                   n_episodes=len(Xa), X_sha256=sha(Xa), Y_sha256=sha(Ya), n_labels=int((Ya >= 0).sum()),
+                   label_dist=np.bincount(Ya[Ya >= 0].astype(int), minlength=4).tolist())
+        with open(os.path.join(MAN, "train_v2_manifest.json"), "w") as f:
+            json.dump(man, f, indent=1)
+        print("train_v2", len(Xa), "episodes", f"{time.time() - t:.0f}s")
 
 
 if __name__ == "__main__":
