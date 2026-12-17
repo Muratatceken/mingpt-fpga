@@ -4,7 +4,7 @@
 #   scripts/dec_synth.sh rule|fsm  <model>     decision_top with the rule / FSM policy (no engine)
 #   scripts/dec_synth.sh engine    <model>     decision_top with the integer LM/GRU engine of mem/decision/<model>
 #   scripts/dec_synth.sh plant                 the fixed-point plant alone (dec_plant; ROMs build/decision/cl/)
-#   scripts/dec_synth.sh softcore              PicoRV32 + 256 KB RAM + MMIO (sc_top; firmware build/softcore/fsm_irq0)
+#   scripts/dec_synth.sh softcore              PicoRV32 + 128 KB RAM + MMIO (sc_top; firmware build/softcore/fsm_irq0)
 # Model memories as initialised BRAM (as in a bitstream).  Observation ROM 1024 x 64 bit (test fixture).
 # Output: build/decision/synth/<tag>/{stat.txt,summary.json}; merged into model/decision/hw.json
 set -euo pipefail
@@ -29,7 +29,8 @@ VREAD=""
 [ "$KIND" = plant ] && SRC=(rtl/decision/dec_plant_pkg.sv rtl/decision/dec_plant.sv)
 if [ "$KIND" = softcore ]; then
   SRC=(rtl/softcore/sc_top.sv); VREAD="read_verilog -defer third_party/picorv32/picorv32.v;"
-  PARAMS="chparam -set FW \"build/softcore/fsm_irq0/fw.hex\" -set OBS_FILE \"build/softcore/fsm_irq0/ref/obs.mem\" sc_top;"
+  # 128 KB RAM as on the board (rtl/softcore/sc_board_top.sv MEM_WORDS) and in the MicroBlaze V baselines
+  PARAMS="chparam -set FW \"build/softcore/fsm_irq0/fw.hex\" -set OBS_FILE \"build/softcore/fsm_irq0/ref/obs.mem\" -set MEM_WORDS 32768 sc_top;"
 fi
 if [ "$TOP" = decision_top ]; then
   [ -f "mem/decision/$M/zoo_pkg.sv" ] || { echo "missing mem/decision/$M"; exit 1; }

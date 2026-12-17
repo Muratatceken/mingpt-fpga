@@ -1,7 +1,7 @@
 {
  "split": "val",
- "created": "2026-12-17 13:00",
- "git": "d579e64348f85535f920e988abf7563e18d845d1",
+ "created": "2026-12-17 13:09",
+ "git": "765a1cc673b43a218566b8c9c1e117e2b8412360",
  "dirty": true,
  "policies_v1_sha256": "90cb4f20e176cb30ada263518d577ce53b730fe787461fc77862c69345ec8b52",
  "manifest": {
@@ -1413,10 +1413,72 @@
   "test": "Mann-Whitney U (location) and Brown-Forsythe (spread), RTL vs soft-core b1 (timer interrupt on), two-sided, Holm over all H3 tests; b2 (interrupt off) reported",
   "policies": {
    "rule": {
-    "missing": true
+    "rtl": {
+     "n": 1140,
+     "median": 2.0,
+     "max": 2,
+     "min": 2,
+     "iqr": 0.0,
+     "sd": 0.0
+    },
+    "b1": {
+     "n": 1152,
+     "median": 1679.0,
+     "max": 1757,
+     "min": 1099,
+     "iqr": 4.0,
+     "sd": 89.99750632314941
+    },
+    "b2": {
+     "n": 1152,
+     "median": 1677.0,
+     "max": 1696,
+     "min": 1099,
+     "iqr": 4.0,
+     "sd": 88.28140065816353
+    },
+    "baseline": "PicoRV32 proxy",
+    "mw_p": 0.0,
+    "bf_p": 2.118478078366855e-19,
+    "worst_ratio_b1": 878.5,
+    "mw_p_holm": 0.0,
+    "bf_p_holm": 2.118478078366855e-19,
+    "supported_latency": true,
+    "supported_jitter": true
    },
    "fsm": {
-    "missing": true
+    "rtl": {
+     "n": 1140,
+     "median": 2.0,
+     "max": 2,
+     "min": 2,
+     "iqr": 0.0,
+     "sd": 0.0
+    },
+    "b1": {
+     "n": 1152,
+     "median": 2713.0,
+     "max": 2961,
+     "min": 2113,
+     "iqr": 49.0,
+     "sd": 97.0824943192809
+    },
+    "b2": {
+     "n": 1152,
+     "median": 2713.0,
+     "max": 2902,
+     "min": 2113,
+     "iqr": 32.0,
+     "sd": 95.52633068043433
+    },
+    "baseline": "PicoRV32 proxy",
+    "mw_p": 0.0,
+    "bf_p": 3.2639833249927785e-61,
+    "worst_ratio_b1": 1480.5,
+    "mw_p_holm": 0.0,
+    "bf_p_holm": 9.791949974978336e-61,
+    "supported_latency": true,
+    "supported_jitter": true
    },
    "gru": {
     "rtl": {
@@ -1447,7 +1509,7 @@
     "mw_p": 5.844193917181609e-270,
     "bf_p": 0.0,
     "worst_ratio_b1": 228.0,
-    "mw_p_holm": 1.7532581751544828e-269,
+    "mw_p_holm": 2.9220969585908044e-269,
     "bf_p_holm": 0.0,
     "supported_latency": true,
     "supported_jitter": true
@@ -1481,8 +1543,8 @@
     "mw_p": 4.6981018836972906e-85,
     "bf_p": 7.580729383050264e-57,
     "worst_ratio_b1": 363.7,
-    "mw_p_holm": 9.396203767394581e-85,
-    "bf_p_holm": 7.580729383050264e-57,
+    "mw_p_holm": 1.8792407534789162e-84,
+    "bf_p_holm": 1.5161458766100529e-56,
     "supported_latency": true,
     "supported_jitter": true
    }

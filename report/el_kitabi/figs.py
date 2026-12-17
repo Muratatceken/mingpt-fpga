@@ -1168,8 +1168,11 @@ def cycle_model():
 
 def hw_tables():
     hw = load_json("model", "decision", "hw.json")
+    fr = load_json("docs", "decision", "sonuclar", "ablation_summary.json")["frozen"]
+    gru = "gru_s0" if fr["gru"] == "v1" else f"gru_{fr['gru']}_s0"          # donmuş küme (M3)
+    gtex = gru.replace("_", "\\_")
     rows = [("guard", "guard (tek başına)"), ("rule", "kural + guard tepesi"), ("fsm", "FSM + guard tepesi"),
-            ("gru_s0", "GRU motoru (\\texttt{gru\\_s0})"), ("lm_s0", "LM motoru (\\texttt{lm\\_s0})")]
+            (gru, f"GRU motoru (\\texttt{{{gtex}}})"), ("lm_s0", "LM motoru (\\texttt{lm\\_s0})")]
     lines = []
     for k, lab in rows:
         y = hw[k]["yosys"]
@@ -1177,7 +1180,8 @@ def hw_tables():
         lines.append(f"{lab} & ${thou(y['lut'])}$ & ${thou(y['ff'])}$ & ${m(float(bram), 1)}$ & ${y['dsp']}$ \\\\")
     write("tab_hw_yosys", "\n".join(lines))
     lines = []
-    for k, lab in (("lm_s0_lm", "LM kartı"), ("gru_s0_gru", "GRU kartı"), ("lm_s0_fsm", "FSM kartı")):
+    for k, lab in (("lm_s0_lm", "LM kartı"), (f"{gru}_gru", "GRU kartı"), ("lm_s0_rule", "kural kartı"),
+                   ("lm_s0_fsm", "FSM kartı")):
         p = hw[k]["pnr"]
         ns = hw[k]["netlist_sim"]
         u = p["utilization"]
@@ -1189,12 +1193,56 @@ def hw_tables():
     p = hw["lm_s0_lm"]["pnr"]
     macro("fmaxLm", m(p["fmax_mhz"], 1))
     macro("lutLmBoard", thou(p["utilization"]["SLICE_LUTX"].split("/")[0]))
+    macro("lutLmYosys", thou(hw["lm_s0"]["yosys"]["lut"]))
     macro("lutBelsTotal", thou(p["utilization"]["SLICE_LUTX"].split("/")[1]))
     macro("ffTotal", thou(p["utilization"]["SLICE_FFX"].split("/")[1]))
     macro("ramTotal", p["utilization"]["RAMB36E1_RAMB36E1"].split("/")[1])
     macro("sliceTotal", thou(p["utilization"]["CARRY4"].split("/")[1]))
     macro("netlistCycLm", thou(hw["lm_s0_lm"]["netlist_sim"]["cycles"]))
     macro("netlistSimHours", m(hw["lm_s0_lm"]["netlist_sim"]["seconds"]["sim"] / 3600, 1))
+
+
+def project2_macros():
+    """Proje II S6–S8 sonuçları (yumuşak çekirdek, sabit noktalı tesis, kapalı döngü RTL, diferansiyel doğrulama).
+    kaynaklar: model/decision/softcore.json, docs/decision/sonuclar/{sim_fx,closed_loop_rtl,diffverify}.json,
+    docs/decision/sonuclar/ablation_summary.json (donmuş küme)"""
+    fr = load_json("docs", "decision", "sonuclar", "ablation_summary.json")["frozen"]
+    gru = "gru_s0" if fr["gru"] == "v1" else f"gru_{fr['gru']}_s0"
+    sc = load_json("model", "decision", "softcore.json")
+    assert sc["all_bit_exact"]
+    runs = sc["runs"]
+    gkey = f"gru_{gru}_irq1" if f"gru_{gru}_irq1" in runs else "gru_gru_s0_irq1"
+    macro("scGruName", gkey[4:-5].replace("_", "\\_"))
+    for k, key in (("Rule", "rule_irq1"), ("Fsm", "fsm_irq1"), ("Gru", gkey), ("Lm", "lm_lm_s0_irq1")):
+        r = runs[key]
+        assert r["errors"] == 0
+        macro(f"sc{k}Cyc", thou(r["dec_cycles"]["max"]))
+        macro(f"sc{k}Ms", m(r["latency_ms"]["25MHz"]["max"], 1 if r["latency_ms"]["25MHz"]["max"] < 10 else 0))
+    macro("scLmCpi", m(runs["lm_lm_s0_irq1"]["cpi"], 2))
+    rtl = sc["rtl"]
+    macro("scLmRatio", thou(round(runs["lm_lm_s0_irq1"]["dec_cycles"]["max"] / rtl["lm"]["max"])))
+    fx = load_json("docs", "decision", "sonuclar", "sim_fx.json")
+    macro("fxVAgree", m(100 * fx["replay"]["v"]["identical"], 2))
+    macro("fxTAgree", m(100 * fx["replay"]["t"]["identical"], 2))
+    macro("fxMaxCode", str(max(fx["replay"][c]["max_abs"] for c in "vit")))
+    macro("fxSameEp", m(100 * min(v["identical_episodes"] for v in fx["closed_loop"].values()), 0))
+    macro("fxEpisodes", thou(fx["n"]))
+    clp = os.path.join(ROOT, "docs", "decision", "sonuclar", "closed_loop_rtl.json")
+    if os.path.exists(clp):
+        cl = json.load(open(clp))
+        macro("clRtlPol", str(len(cl)))
+        macro("clRtlErr", str(sum(r["errors"] for r in cl.values())))
+        macro("clRtlSteps", thou(next(iter(cl.values()))["steps"]))
+    else:
+        print("UYARI: closed_loop_rtl.json yok (scripts/dec_hw_all.sh); kapalı döngü makroları '?'")
+        for k in ("clRtlPol", "clRtlErr", "clRtlSteps"):
+            macro(k, "?")
+    dv = load_json("docs", "decision", "sonuclar", "diffverify.json")
+    assert dv["all_bit_exact"] and dv["unexplained_mismatches"] == 0
+    r0 = next(iter(dv["models"].values()))
+    macro("dvModels", str(len(dv["models"])))
+    macro("dvTokens", thou(r0["tokens"]))
+    macro("dvLogits", thou(r0["logits"]))
 
 
 def fig_exp_lut():
@@ -1248,6 +1296,7 @@ def main():
     ex_gru_int()
     cycle_model()
     hw_tables()
+    project2_macros()
     fig_exp_lut()
     macro("vocabSize", str(V_SIZE))
     macro("bandW", str(MODEL["band_window_per_layer"]))

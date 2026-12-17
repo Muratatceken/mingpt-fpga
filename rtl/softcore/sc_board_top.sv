@@ -12,7 +12,11 @@ module sc_board_top #(
   parameter int    DEB_CYC   = CLK_MHZ * 10_000,          // 10 ms button debounce
   parameter string FW        = "build/softcore/fsm_irq0/fw.hex",
   parameter string OBS_FILE  = "build/softcore/fsm_irq0/ref/obs.mem",
-  parameter string HASH_FILE = "build/softcore/fsm_irq0/ref/exp_hash.mem"
+  parameter string HASH_FILE = "build/softcore/fsm_irq0/ref/exp_hash.mem",
+  // 128 KB RAM, as in the MicroBlaze V baselines (b1/b2).  The firmware's stack starts at 0x40000 and aliases to the
+  // top of this RAM (addresses above the RAM size are ignored).  256 KB (64K words) would map to cascaded RAMB36
+  // pairs, which nextpnr-xilinx cannot route and tb/sim_ramb.v does not model.
+  parameter int    MEM_WORDS = 32768
 ) (
   input  logic        CLK100MHZ,
   input  logic        CPU_RESETN,
@@ -63,7 +67,7 @@ module sc_board_top #(
   logic        d_done, tr_we, exit_v, trap;
   logic [15:0] tr_word;
   logic [31:0] cmd, base, d_hash, exit_code, dcyc, dinstr, stepcyc;
-  sc_top #(.FW(FW), .OBS_FILE(OBS_FILE), .NWORDS(NSCEN * NSTEP), .IRQ(IRQ)) u_sc (
+  sc_top #(.FW(FW), .OBS_FILE(OBS_FILE), .NWORDS(NSCEN * NSTEP), .MEM_WORDS(MEM_WORDS), .IRQ(IRQ)) u_sc (
     .clk(clk), .rst_n(rst_n), .cmd(cmd), .base(base), .nsteps(32'(NSTEP)), .tr_we(tr_we), .tr_word(tr_word),
     .done(d_done), .hash(d_hash), .exit_v(exit_v), .exit_code(exit_code), .dcyc(dcyc), .dinstr(dinstr),
     .stepcyc(stepcyc), .trap(trap));

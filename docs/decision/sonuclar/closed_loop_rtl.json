@@ -1,0 +1,82 @@
+{
+ "fsm": {
+  "model": null,
+  "policy": "fsm",
+  "simulator": "verilator",
+  "passed": true,
+  "scenarios": 24,
+  "steps": 1920,
+  "errors": 0,
+  "dec_cycles_min": 2,
+  "dec_cycles_max": 2,
+  "loop_step_max": 250550,
+  "applied_hist": [
+   1664,
+   47,
+   177,
+   32
+  ],
+  "tokens_per_scenario": 401,
+  "reference": "sw/decision/cl_ref.py (sim_fx.FxPlant + integer policy + guard)"
+ },
+ "gru_v2_s0_gru": {
+  "model": "gru_v2_s0",
+  "policy": "gru",
+  "simulator": "verilator",
+  "passed": true,
+  "scenarios": 24,
+  "steps": 1920,
+  "errors": 0,
+  "dec_cycles_min": 20966,
+  "dec_cycles_max": 20966,
+  "loop_step_max": 255789,
+  "applied_hist": [
+   1062,
+   8,
+   188,
+   662
+  ],
+  "tokens_per_scenario": 401,
+  "reference": "sw/decision/cl_ref.py (sim_fx.FxPlant + integer policy + guard)"
+ },
+ "lm_s0_lm": {
+  "model": "lm_s0",
+  "policy": "lm",
+  "simulator": "verilator",
+  "passed": true,
+  "scenarios": 24,
+  "steps": 1920,
+  "errors": 0,
+  "dec_cycles_min": 27406,
+  "dec_cycles_max": 31278,
+  "loop_step_max": 258367,
+  "applied_hist": [
+   1072,
+   10,
+   512,
+   326
+  ],
+  "tokens_per_scenario": 401,
+  "reference": "sw/decision/cl_ref.py (sim_fx.FxPlant + integer policy + guard)"
+ },
+ "rule": {
+  "model": null,
+  "policy": "rule",
+  "simulator": "verilator",
+  "passed": true,
+  "scenarios": 24,
+  "steps": 1920,
+  "errors": 0,
+  "dec_cycles_min": 2,
+  "dec_cycles_max": 2,
+  "loop_step_max": 250550,
+  "applied_hist": [
+   1768,
+   19,
+   101,
+   32
+  ],
+  "tokens_per_scenario": 401,
+  "reference": "sw/decision/cl_ref.py (sim_fx.FxPlant + integer policy + guard)"
+ }
+}

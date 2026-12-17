@@ -203,7 +203,7 @@ Tablo~\ref{tab:yosys} sentez sonuçlarını, Tablo~\ref{tab:pnr} kart öz-testle
 \end{table}
 
 \begin{uyari}
-\textbf{Bu sayılar nasıl okunmalı?} (1) Kart öz-testleri \texttt{-nodsp} ile yerleştirildi (Yosys 0.69'un DSP48E1 işaret genişletme hatası nedeniyle); çarpıcılar LUT'a düştüğü için yerleşim LUT sayısı sentez tablosundakinden çok büyüktür. (2) nextpnr'ın \texttt{SLICE\_LUTX} sayısı LUT6 ve LUT5 yuvalarını ayrı sayar: toplam $\lutBelsTotal$, fiziksel LUT6 sayısı ise $63\,400$'dür; $\lutLmBoard/\lutBelsTotal$ oranı doğrudan ``LUT kullanım yüzdesi'' değildir. (3) Fmax açık kaynak aracın tahminidir; üretici aracı (Vivado) zamanlaması, güç raporu ya da kart ölçümü değildir. (4) Netlist simülasyonu gecikmesiz işlevseldir; LM kartı için $\netlistCycLm$ çevrim, yaklaşık $\netlistSimHours$ saat sürdü. (5) Bu tablolar S4 öncesi RTL'ye aittir; halka tampon ve 16 bit GRU durumu eklendikten sonra sentez ve yerleşim yeniden yapılmadı.
+\textbf{Bu sayılar nasıl okunmalı?} (1) Kart öz-testleri \texttt{-nodsp} ile yerleştirildi (Yosys 0.69'un DSP48E1 işaret genişletme hatası nedeniyle); çarpıcılar LUT'a düştüğü için yerleşim LUT sayısı sentez tablosundakinden çok büyüktür. (2) nextpnr'ın \texttt{SLICE\_LUTX} sayısı LUT6 ve LUT5 yuvalarını ayrı sayar: toplam $\lutBelsTotal$, fiziksel LUT6 sayısı ise $63\,400$'dür; $\lutLmBoard/\lutBelsTotal$ oranı doğrudan ``LUT kullanım yüzdesi'' değildir. (3) Fmax açık kaynak aracın tahminidir; üretici aracı (Vivado) zamanlaması, güç raporu ya da kart ölçümü değildir. (4) Netlist simülasyonu gecikmesiz işlevseldir; LM kartı için $\netlistCycLm$ çevrim, yaklaşık $\netlistSimHours$ saat sürdü. (5) Tablolar S4 sonrası RTL'ye (halka tampon, 16 bit GRU kipi) ve donmuş kümeye (LM v1, GRU v2) aittir; hepsi \texttt{scripts/dec\_hw\_all.sh} ile aynı akıştan geçti.
 \end{uyari}
 
 \subsection{Proje II: yapılanlar ve planlananlar}
@@ -214,17 +214,19 @@ Tablo~\ref{tab:yosys} sentez sonuçlarını, Tablo~\ref{tab:pnr} kart öz-testle
   \item \textbf{16 bit GRU durumu.} \texttt{hs16}, Q0.15 (Bölüm~\ref{sec:q-gru}). Uyuşma $\hsAgreeA$ / $\hsAgreeB$ / $\hsAgreeC$; hata büyümesi $\driftHsLo$–$\driftHsHi$ kat ile sürüyor, yani ``yaklaşık 1 kat'' ölçütü tutmadı.
 \end{itemize}
 
-\textbf{Planlananlar} (bu kitapta sonuçları yoktur).
+\textbf{Yapılanlar (S6--S8).}
 \begin{itemize}
-  \item \textbf{Yumuşak çekirdek tabanı (S6).} Aynı karar yolu bare-metal RV32IM C olarak PicoRV32 üzerinde (Verilator, açık kaynak vekil ölçüm) ve MicroBlaze V üzerinde (Vivado/Vitis betikleri, önbellek/kesme açık ve kapalı). Soru: özel motor, aynı FPGA'deki bir işlemciye göre karar gecikmesini ve gecikme dağılımını ne kadar iyileştiriyor?
-  \item \textbf{Kart üzerinde kapalı döngü (S7).} Sabit noktalı bir tesis modeli (\texttt{dec\_plant.sv}, Python \texttt{sim\_fx} ile bit-tam) kartta politikayla birlikte koşar: model kendi eylemlerinin sonuçlarını görür.
-  \item \textbf{100~MHz ve enerji (S8).} DSP'li Vivado sentez ve yerleşimi, \texttt{report\_power}, \texttt{xsim} bit-tam koşuları.
+  \item \textbf{Yumuşak çekirdek tabanı (S6).} Aynı karar yolu (tokenlaştırıcı, politika, maskeli argmax, guard) bare-metal RV32IM C olarak PicoRV32 üzerinde Verilator'da koştu; her iz kelimesi ve bölüm hash'i Python referansıyla aynı. Zamanlayıcı kesmesi açıkken en kötü karar: kural $\scRuleCyc$, FSM $\scFsmCyc$, GRU (\texttt{\scGruName}) $\scGruCyc$, LM $\scLmCyc$ çevrim. 25~MHz'de LM kararı $\scLmMs$~ms sürer: 10~ms bütçenin çok üstünde ve RTL motorunun yaklaşık $\scLmRatio$ katı. PicoRV32 boru hatlı değildir (LM için CPI $\scLmCpi$), dolayısıyla bu sayılar bir üst sınırdır; MicroBlaze V (b1: önbellek ve 1~ms kesme, b2: ikisi de yok) için aynı C kodu derlendi ve Vivado/XSDB ölçüm betikleri Windows'a hazırdır.
+  \item \textbf{Sabit noktalı tesis ve kapalı döngü (S7).} Tesis 16 kesir bitli sabit noktaya çevrildi (\texttt{sim\_fx}); aynı eylemlerle gerilim kodları float tesisle $\%\fxVAgree$, sıcaklık kodları $\%\fxTAgree$ oranında aynı, en büyük fark $\fxMaxCode$ kod. $\fxEpisodes$ doğrulama bölümünde dört politikanın eylem dizileri iki tesiste $\%\fxSameEp$ aynı. \texttt{dec\_closed\_top} (senaryo ROM'u $\to$ \texttt{dec\_plant} $\to$ tokenlaştırıcı $\to$ politika $\to$ guard $\to$ tesis) $\clRtlPol$ politikada $\clRtlSteps$ adımda Python'la karşılaştırıldı: $\clRtlErr$ hata.
+  \item \textbf{Diferansiyel doğrulama (S8, D4.6).} Donmuş $\dvModels$ ağın her biri için $\dvTokens$ token ve $\dvLogits$ logit üç bağımsız gerçeklemede (Python tamsayı referansı, C99, RTL) karşılaştırıldı; açıklanmamış uyuşmazlık yok.
 \end{itemize}
+
+\textbf{Kalanlar (Windows bilgisayar).} DSP'li Vivado sentez ve yerleşimi (100~MHz), \texttt{report\_power}, \texttt{xsim} bit-tam koşuları, MicroBlaze V ölçümleri ve hls4ml GRU. Betikler \texttt{scripts/vivado\_pack.sh} ile paketlenir; Mac'te denenmedikleri için ilk koşuda küçük düzeltmeler gerekebilir.
 
 \begin{sorular}
 \soru{$W_2$ ($168\to32$) GEMV'sinin çevrim sayısını formülden hesaplayın ve Tablo~\ref{tab:program} ile karşılaştırın.}
 \soru{Bant olmasaydı LM'in token başına çevrimi $t$ ile nasıl büyürdü? Eğim nedir (iki katman, dört kafa)?}
 \soru{Karar gecikmesine neden \texttt{ACT} tokenı girmiyor? Girseydi kaç çevrim eklenirdi?}
 \soru{Halka tamponda $j_0$ hesabı neden ``mod $T$'' gerektirir? Periyodik RoPE olmasaydı halka tampon neden yetmezdi?}
-\soru{Kart yerleşimindeki 28 bin LUT yuvası ile sentezdeki 6,5 bin LUT arasındaki farkın iki nedenini söyleyin.}
+\soru{LM kartının yerleşimindeki $\lutLmBoard$ LUT yuvası ile sentezdeki $\lutLmYosys$ LUT arasındaki farkın iki nedenini söyleyin.}
 \end{sorular}
