@@ -1,0 +1,9 @@
+
+\begin{gather*}
+Q = \begin{bmatrix}1{,}0 & 0{,}0 \\ 0{,}5 & 1{,}0 \\ 1{,}0 & 1{,}0\end{bmatrix},\quad K = \begin{bmatrix}1{,}0 & 0{,}0 \\ 0{,}0 & 1{,}0 \\ 1{,}0 & -1{,}0\end{bmatrix},\quad V = \begin{bmatrix}1{,}0 & 0{,}0 \\ 0{,}0 & 2{,}0 \\ 3{,}0 & 1{,}0\end{bmatrix}\qquad (n=3,\ d_k=2) \\[3pt]
+S = \frac{QK^{\top}}{\sqrt{2}} = \begin{bmatrix}0{,}707 & 0{,}000 & 0{,}707 \\ 0{,}354 & 0{,}707 & -0{,}354 \\ 0{,}707 & 0{,}707 & 0{,}000\end{bmatrix}
+\;\xrightarrow{\text{causal mask}}\;
+\begin{bmatrix}0{,}707 & -\infty & -\infty \\ 0{,}354 & 0{,}707 & -\infty \\ 0{,}707 & 0{,}707 & 0{,}000\end{bmatrix} \\[3pt]
+A = \operatorname{softmax}_{\text{satır}}(S) = \begin{bmatrix}1{,}000 & 0{,}000 & 0{,}000 \\ 0{,}413 & 0{,}587 & 0{,}000 \\ 0{,}401 & 0{,}401 & 0{,}198\end{bmatrix},\qquad
+O = AV = \begin{bmatrix}1{,}000 & 0{,}000 \\ 0{,}413 & 1{,}175 \\ 0{,}994 & 1{,}000\end{bmatrix} .
+\end{gather*}

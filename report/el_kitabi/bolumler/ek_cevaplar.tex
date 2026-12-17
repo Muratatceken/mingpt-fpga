@@ -1,0 +1,65 @@
+\section{Kendini sına: cevaplar}\label{sec:cevaplar}
+
+\newenvironment{cevaplar}[1]{\subsection*{Bölüm #1}\begin{itemize}[leftmargin=3.2em,itemsep=4pt]}{\end{itemize}}
+
+\begin{cevaplar}{\ref{sec:dm}}
+\cevap{1.1}{$\softmax(z-c\mathbf1)_i=e^{z_i-c}/\sum_je^{z_j-c}=e^{-c}e^{z_i}/(e^{-c}\sum_je^{z_j})=\softmax(z)_i$; $c=\max_jz_j$ seçimi yalnız taşmayı önler.}
+\cevap{1.2}{$p_0-1=0{,}638-1=-0{,}362$. Negatif gradyan, gradyan inişinde $z_0$'ın \emph{artırılacağı} anlamına gelir ($\theta\leftarrow\theta-\eta\nabla$): model doğru eyleme daha çok olasılık verecek yönde güncellenir.}
+\cevap{1.3}{$\mathrm{PPL}=V$ düzgün dağılımın perplexity'sidir: model her tokena $1/64$ veriyor, yani hiçbir şey öğrenmemiştir.}
+\cevap{1.4}{One-hot vektörle çarpım tablonun bir satırını seçer; donanımda bu, adresi $x\cdot C$ olan bir bellek okumasıdır.}
+\cevap{1.5}{Mimari her konumda bütün sözlük üzerinde sonraki token için bir dağılım üretir (nedensel, otoregresif); bu bir dil modelinin tanımıdır. Eğitimde yalnız \texttt{MODE}'dan sonraki tokenın (eylem) dört logiti denetlenir; çıkarımda da yalnız onlar okunur.}
+\end{cevaplar}
+
+\begin{cevaplar}{\ref{sec:rnn}}
+\cevap{2.1}{$\|\diag(\phi'(a_i))\|_2\le\gamma$ adımı: sigmoid için $\gamma=1/4$, tanh için $1$. Sınır $(\|W_{hh}\|_2/4)^k$ olur.}
+\cevap{2.2}{Kırpma, normu bir eşiği aşan gradyanı küçültür; büyük adımları engeller. Sönen gradyan zaten küçüktür. Kırpma onu büyütmez, ayrıca uzak girdinin katkısı yakın terimlerin altında kaybolmuştur. Yön bilgisi geri gelmez.}
+\cevap{2.3}{Kesin bir şey söylenemez: Jacobian durumlara bağlıdır. Her adımda norm $0{,}957$ kalsaydı 20 adımlık üst sınır $0{,}957^{20}\approx0{,}42$, 100 adımlık $\approx0{,}012$ olurdu. Öğrenme imkânsız değildir ama sinyal adım sayısıyla üstel zayıflar; tanh doyuma girdikçe daha da hızlı.}
+\cevap{2.4}{Sabit bellek bütçesi: durum BRAM'de sabit yer kaplar, büyüyen bir KV cache yoktur; token başına süre de sabittir (deterministik gecikme).}
+\end{cevaplar}
+
+\begin{cevaplar}{\ref{sec:gru}}
+\cevap{3.1}{$c_t=f\odot c_{t-1}+i\odot g$; $c_{t-1}$ doğrudan yalnız $f$ ile çarpılır. $W$ kapıların içindedir ve onlara $h_{t-1}$ üzerinden bağlanır, doğrudan yolda yoktur. Lemma~\ref{lem:vanish}'deki adım başına $\gamma\|W\|$ çarpanı bu yolda oluşmaz; çarpan $f\le1$'dir ve öğrenmeyle $1$'e yakın tutulabilir.}
+\cevap{3.2}{$z_t=1$: $h_t=\bar h_t$, durum tümüyle yenilenir (geçmiş yalnız $\bar h$'nin gördüğü $r\odot h_{t-1}$ üzerinden kalır). $z_t=0$: $h_t=h_{t-1}$, girdi yok sayılır, durum kopyalanır.}
+\cevap{3.3}{İki fark var. (i) PyTorch reset'i matris çarpımından sonra ve ayrı bir sapmayla uygular: $n=\tanh(W_{in}x+b_{in}+r\odot(W_{hn}h+b_{hn}))$. (ii) PyTorch'ta $h'=(1-z)n+zh$, yani $z$'nin rolü bizimkinin tersi. Ağırlıklar aynı fonksiyonu vermez.}
+\cevap{3.4}{Üç kapı matrisi: her biri $82\times130+82=10\,742$, toplam $32\,226$ ($\gruParams$'in yaklaşık \%79'u). Her kapının girdisi $[x;h]$ (48+82=130), çıktısı 82 boyutludur.}
+\end{cevaplar}
+
+\begin{cevaplar}{\ref{sec:att}}
+\cevap{4.1}{$S_{21}=0{,}354$, $S_{22}=0{,}707$: $e^{0{,}354}=1{,}425$, $e^{0{,}707}=2{,}028$, toplam $3{,}453$; ağırlıklar $0{,}413$ ve $0{,}587$ (örnekteki $A$'nın ikinci satırı).}
+\cevap{4.2}{Ölçeğin amacı skorların büyüklüğünün $d_k$ ile büyümemesidir. Norm katmanları aktivasyonları birim ölçek civarında tuttuğundan ilk eğitim anında skorlar $O(1)$ kalır; sonrasında $W_Q,W_K$ ölçeği zaten öğrenilir.}
+\cevap{4.3}{K ve V katman başına 8'er bayt: 16 bayt/katman, iki katmanda 32 bayt/token (bugünkü 64'ün yarısı).}
+\cevap{4.4}{$t$ konumundaki sorgu $t+1$ anahtarın hepsiyle skor ve ağırlıklı toplam hesaplar: $O(t\,d_k)$. Bantlıda anahtar sayısı $\min(t+1,W)$'dir, $t\ge W-1$'den sonra sabittir.}
+\cevap{4.5}{Hayır. Bantlı attention'da yol uzunluğu bir katmanda yalnız $W$ token içinde 1'dir. $W$ ile $L(W-1)+1$ arası bilgi ara tokenlar üzerinden aktarılmak zorundadır (tam değil, özetlenmiş). Daha ötesine hiç erişim yoktur.}
+\end{cevaplar}
+
+\begin{cevaplar}{\ref{sec:tr}}
+\cevap{5.1}{$\rms(\alpha x)=|\alpha|\rms(x)$, dolayısıyla $\operatorname{RMSNorm}(\alpha x)=\operatorname{sign}(\alpha)\operatorname{RMSNorm}(x)$: $\alpha<0$ işareti çevirir.}
+\cevap{5.2}{$q=(a,b)$ $\alpha$ kadar, $k=(c,d)$ $\beta$ kadar döndürülsün. Açı toplama formülleriyle iç çarpım $(ac+bd)\cos(\beta-\alpha)+(ad-bc)\sin(\beta-\alpha)$ çıkar; yalnız $\beta-\alpha=(n-m)\theta$'ya bağlıdır.}
+\cevap{5.3}{$m\cdot1\equiv m'\cdot1\pmod{2\pi}$ olması için $m-m'$'nün $2\pi$'nin tam katı olması gerekir; $\pi$ irrasyonel olduğundan sıfırdan farklı tamsayı $m-m'$ için bu imkânsızdır.}
+\cevap{5.4}{$2\cdot15+1=31$ token, yaklaşık 6 adım.}
+\cevap{5.5}{Bantta $r$ ve $r+256$ uzaklıkları (ör. 10 ve 266) birlikte bulunur ve aynı döndürmeyi alır; model bunları ayırt edemez. Lemma~\ref{lem:periodic} $W\le P$ ister. Halka tamponda da 256 yuva, hâlâ gereken anahtarların üzerine yazılmasına yol açardı.}
+\end{cevaplar}
+
+\begin{cevaplar}{\ref{sec:karar}}
+\cevap{6.1}{Kural yalnız son adımın gözlemine bakar; bu gözlem iki üyede aynıdır ($d\ge2$). Eylem aynı olur, ayrık kabul kümeleri yüzünden en çok bir üye doğrudur. Senaryo doğruluğu üyeleri tek tek saydığı için yaklaşık yarıdır.}
+\cevap{6.2}{Kesin matematikte RoPE göreli olduğundan pencere içeriği aynıysa mutlak konum önemsizdir. Ama (i) float32 açı tablosu göreli özelliği yalnız yaklaşık sağlar, bit bit eşitlik için aynı mutlak konum gerekir; (ii) dizinin başında ($i<126$) pencere kesilir, bu da mutlak konuma bağlıdır. Bizim çiftlerde $t_0$ aynı olduğundan iki etki de yoktur.}
+\cevap{6.3}{Etkin bağlam $2\cdot31+1=63$. $5d-1\ge63\iff d\ge13$: kümemizde $d=16$ ve $d=32$.}
+\cevap{6.4}{Maliyet modeli bir tehlikeyi kaçırmışsa ağır eylem daha güvenli hatadır; ayrıca çözücünün eşitlik kuralıyla aynı olduğundan etiket ve karar aynı biçimde tanımlanır.}
+\cevap{6.5}{Çıktıya katkı ağırlık $\times$ değer vektörüdür; değer küçük olabilir. $W_O$, diğer kafalar, residual ve sonraki katman bilgiyi başka yerlere taşıyabilir. Ağırlık bir korelasyondur; gradyan ya da müdahale (token değiştirme) daha nedenseldir.}
+\end{cevaplar}
+
+\begin{cevaplar}{\ref{sec:q}}
+\cevap{7.1}{$m_0$'ın yuvarlama hatası en çok $1/2$'dir; $m_0\ge2^{15}$ olduğundan göreli hata $\le 2^{-1}/2^{15}=2^{-16}$.}
+\cevap{7.2}{Hata $0{,}43$ LSB ($s_y=0{,}00557$ ile $0{,}0024$). Yaklaşık $0{,}38$ LSB'si giriş ve ağırlık yuvarlamasından gelir: yalnız giriş nicemlenince $-15{,}13$, yalnız ağırlık nicemlenince $-15{,}34$ LSB çıkar (gerçek değer $-15{,}43$). Çıkışın tamsayıya yuvarlanması yalnız $0{,}05$ LSB ekler. Küçük çıkışlarda göreli hata büyüktür, çünkü $s_y$ en büyük çıkışa göre seçildi.}
+\cevap{7.3}{$n_j>15$ terimlerinin değeri en büyük terimin ($2^{15}$) en çok $2^{-15}$'i kadardır. En çok 64 anahtarla atılan toplam, en büyük ağırlığın \%$0{,}2$'sinden azdır.}
+\cevap{7.4}{GRU'da hata \emph{durumun içine} yazılır ve kısa yol onu ileri taşır. Bantlı LM'de durum yoktur: her karar en çok 127 token eski K/V girdilerinden yeniden hesaplanır.}
+\cevap{7.5}{Nicemleme küçük bir gürültü gibi davranır; marjı küçük senaryolarda kararı iki yöne de çevirebilir. Değişimler ($\le0{,}015$) tohumlar arası farktan küçük. Bu bir iyileştirme değil, gürültüdür.}
+\end{cevaplar}
+
+\begin{cevaplar}{\ref{sec:fpga}}
+\cevap{8.1}{$n_{\text{in}}=168$, $B=4$: $168+3\cdot168+8+5=685$; tabloyla aynı (\texttt{radd} modu, LUT çevrimi yok).}
+\cevap{8.2}{Her ATTN kafası token başına $2$ çevrim ekler: $2$ katman $\times$ $4$ kafa $\times$ $2$ = $16$ çevrim/token. $t=240$'ta fark $16\cdot(241-64)=2832=\cycNoBandMax-\cycTokMax$.}
+\cevap{8.3}{Gecikme, gözlemin mandallanmasından guard'ın eylemi uygulamasına kadar ölçülür. \texttt{ACT} tokenı uygulanan eylemi bir sonraki adım için modele yazmaktır, kararın parçası değildir. Girseydi bir token daha, en çok yaklaşık $\cycTokMax$ çevrim eklenirdi.}
+\cevap{8.4}{Bant, yuva $T-1$'den $0$'a sarılan bir aralığa düşebilir; $j$ bu yüzden mod $T$ sayılmalıdır. K vektörleri yazılırken döndürülmüştür. Periyodik olmayan RoPE ile $t\bmod T$ konumlarında $t=258$ sorgusu ile $j=250$ anahtarının açı farkı $8$ yerine $2-250=-248$ adımlık olurdu. Periyodik RoPE'da $R_{-248}=R_{8}$'dir (Lemma~\ref{lem:periodic}).}
+\cevap{8.5}{(1) \texttt{-nodsp}: 60 DSP çarpıcısı LUT'larla gerçeklendi. (2) \texttt{SLICE\_LUTX} LUT6 ve LUT5 yuvalarını ayrı sayar. Ayrıca kart tepesinde iz hash'inin 32 bit çarpıcısı, gözlem ROM'u ve LED/düğme mantığı vardır.}
+\end{cevaplar}

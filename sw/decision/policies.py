@@ -48,8 +48,12 @@ SW_WIN = 3          # steps observed after a payload switch
 class FSMPolicy:
     name = "fsm"
 
-    def __init__(self, B):
-        self.B = B
+    def __init__(self, B, v0=False):
+        """v0: the behaviour FSM the v1 training corpus was collected with (commit 5dd5d91, before the low-severity
+        OC current jump and the 2-step voltage response were added in 5261fcb).  Only dataset.py's behaviour mix
+        uses it, so that the corpus regenerates bit-identically (scripts/dec_benchmark.sh); every evaluation uses
+        the current FSM (v0=False)."""
+        self.B, self.v0 = B, v0
         self.reset()
 
     def reset(self, idx=None):
@@ -83,6 +87,8 @@ class FSMPolicy:
 
         # ---- OC events: I >= 2000 mA, or a current jump of >= 2 bins while the payload stays on (low severity)
         jump = (started == 1) & (pl == 1) & (prev_pl == 1) & (~inv) & (ib >= prev_ib + 2)
+        if self.v0:
+            jump = np.zeros_like(jump)
         oc_now = (~inv) & ((ib >= RULE_I_OC) | jump)
         oc_rise = jump | ((~inv) & (ib >= RULE_I_OC) & (prev_ib < RULE_I_OC))
         ocn = np.where(oc_rise, np.minimum(self.ocn + 1, 3), self.ocn)
@@ -100,7 +106,7 @@ class FSMPolicy:
         cresp = np.where(active & (np.abs(ib - iref) >= 2), 1, cresp)
         # V responded = changed bin in >= 2 of the window steps (a single noise flip does not count)
         vcnt = np.where(active & (np.abs(vb - vref) >= 1), np.minimum(vcnt + 1, 3), vcnt)
-        vresp = (vcnt >= 2).astype(np.int64)
+        vresp = (vcnt >= (1 if self.v0 else 2)).astype(np.int64)
         new_rose = active & (swdir == 1) & (vb >= vref + 2)
         rose = np.where(new_rose, 1, self.rose)
         # peak V while the load is off (restarted at every switch-off)

@@ -1,0 +1,12 @@
+
+\begin{gather*}
+x_t = \begin{bmatrix}1{,}0 \\ -1{,}0\end{bmatrix},\quad h_{t-1} = \begin{bmatrix}0{,}5 \\ -0{,}2\end{bmatrix} \\[3pt]
+W_r = \begin{bmatrix}0{,}4 & 0{,}1 & -0{,}3 & 0{,}2 \\ -0{,}2 & 0{,}5 & 0{,}1 & 0{,}6\end{bmatrix},\quad W_z = \begin{bmatrix}0{,}3 & -0{,}6 & 0{,}2 & 0{,}1 \\ 0{,}1 & 0{,}2 & -0{,}4 & 0{,}3\end{bmatrix} \\[3pt]
+W_{\bar h} = \begin{bmatrix}0{,}7 & 0{,}2 & 0{,}5 & -0{,}1 \\ -0{,}3 & 0{,}4 & 0{,}2 & 0{,}8\end{bmatrix}\qquad (\text{bias}=0) \\[3pt]
+[x_t;h_{t-1}] = \begin{bmatrix}1{,}0 \\ -1{,}0 \\ 0{,}5 \\ -0{,}2\end{bmatrix} \\[3pt]
+r = \sigma(W_r [x_t;h_{t-1}]) = \begin{bmatrix}0{,}527 \\ 0{,}316\end{bmatrix},\quad
+z = \sigma(W_z [x_t;h_{t-1}]) = \begin{bmatrix}0{,}727 \\ 0{,}411\end{bmatrix} \\[3pt]
+r\odot h_{t-1} = \begin{bmatrix}0{,}264 \\ -0{,}063\end{bmatrix} \\[3pt]
+\bar h = \tanh\!\left(W_{\bar h}\begin{bmatrix} x_t \\ r\odot h_{t-1}\end{bmatrix}\right) = \begin{bmatrix}0{,}564 \\ -0{,}603\end{bmatrix} \\[3pt]
+h_t = (1-z)\odot h_{t-1} + z\odot \bar h = \begin{bmatrix}0{,}546 \\ -0{,}366\end{bmatrix} .
+\end{gather*}

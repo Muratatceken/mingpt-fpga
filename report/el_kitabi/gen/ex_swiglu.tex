@@ -1,0 +1,6 @@
+
+\begin{gather*}
+W_1 = \begin{bmatrix}0{,}8 & 0{,}2 \\ -0{,}5 & 1{,}0 \\ 0{,}3 & 0{,}3\end{bmatrix},\quad W_3 = \begin{bmatrix}0{,}5 & -1{,}0 \\ 1{,}0 & 0{,}0 \\ -0{,}4 & 0{,}6\end{bmatrix},\quad W_2 = \begin{bmatrix}1{,}0 & 0{,}0 & -1{,}0 \\ 0{,}5 & 0{,}5 & 0{,}5\end{bmatrix},\quad f = \begin{bmatrix}1{,}0 \\ -0{,}5\end{bmatrix} \\[3pt]
+W_1 f = \begin{bmatrix}0{,}70 \\ -1{,}00 \\ 0{,}15\end{bmatrix},\quad \operatorname{SiLU}(W_1 f) = \begin{bmatrix}0{,}468 \\ -0{,}269 \\ 0{,}081\end{bmatrix},\quad W_3 f = \begin{bmatrix}1{,}00 \\ 1{,}00 \\ -0{,}70\end{bmatrix} \\[3pt]
+u = \operatorname{SiLU}(W_1 f)\odot W_3 f = \begin{bmatrix}0{,}468 \\ -0{,}269 \\ -0{,}056\end{bmatrix},\qquad \operatorname{FFN}(f) = W_2 u = \begin{bmatrix}0{,}524 \\ 0{,}071\end{bmatrix}
+\end{gather*}

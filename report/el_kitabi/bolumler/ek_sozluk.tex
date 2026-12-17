@@ -1,0 +1,81 @@
+\section{Sözlük ve semboller}\label{sec:sozluk}
+
+\subsection{Terimler}
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.6cm}p{11.2cm}@{}}
+\toprule
+\thead{Terim} & \thead{Anlamı (bu kitaptaki kullanımıyla)} \\ \midrule
+\endhead
+attention & Her sorgunun bütün (ya da banttaki) anahtarlarla benzerliğine göre değerlerin ağırlıklı ortalamasını alması (Bölüm~\ref{sec:att}). \\
+autoregressive & Her tokenı kendinden öncekilere koşullayan, sırayla üreten model. \\
+backpropagation, BPTT & Zincir kuralının hesap grafiğinde sondan başa uygulanması; RNN'de zaman boyunca açılmış haliyle (BPTT). \\
+bant (sliding window) & Sorgunun yalnız son $W$ anahtarı görmesi; bizde $W=\bandW$. \\
+bit-tam (bit-exact) & İki gerçeklemenin her ara değerde aynı bitleri üretmesi. \\
+BRAM & FPGA'deki çip üstü blok RAM (Artix-7'de 36 kbit'lik bloklar). \\
+causal mask & Geleceği gizleyen üçgen maske. \\
+cross-entropy (CE) & $-\ln p_y$; doğru sınıfa verilen olasılığın negatif logaritması. \\
+DSP & FPGA'deki sabit çarpıcı-toplayıcı dilimi (DSP48E1). \\
+embedding & Tokenın öğrenilmiş vektörü; tablonun bir satırı. \\
+exploding / vanishing gradient & Jacobian çarpımının üstel büyümesi / sönmesi (Lemma~\ref{lem:vanish}). \\
+FSM & Sonlu durum makinesi; bizde elle tasarlanmış, açık bellekli taban politika. \\
+Fmax & Yerleşim aracının tahmin ettiği en yüksek saat frekansı. \\
+GEMV & Matris-vektör çarpımı; motorun ana komutu. \\
+GQA & Grouped-query attention; birkaç sorgu kafasının aynı K/V kafasını paylaşması. \\
+guard & Modelin önerisini sınırlar ve kurallarla denetleyen bağımsız güvenlik katmanı. \\
+halka tampon (ring buffer) & Sonu başına bağlı sabit boyutlu bellek; yeni token en eski satırın üstüne yazılır (KV yuvası $t\bmod T$). \\
+hidden state & RNN/GRU'nun geçmişi özetleyen durum vektörü. \\
+KV cache & Geçmiş tokenların key ve value vektörlerinin saklandığı bellek. \\
+logit & Softmax'tan önceki ham skor. \\
+LUT & İki anlamda: FPGA'nin temel mantık hücresi (LUT6) ya da arama tablosu (aktivasyon, üstel). \\
+MAC & Çarp-topla işlemi. \\
+mikro kod & Motorun ROM'dan okuduğu 256 bitlik komutlar. \\
+netlist & Sentez sonrası kapı/hücre düzeyindeki devre tanımı. \\
+nicemleme (quantization) & Gerçel sayıları tamsayı $\times$ ölçek olarak temsil etmek. \\
+perplexity & $e^{\text{ortalama CE}}$; ``etkin seçenek sayısı''. \\
+pre-norm & Normun blok girişinde, residual yolun dışında olması. \\
+receptive field & Bir çıktının bağlı olduğu girdi konumları (Lemma~\ref{lem:rf}). \\
+requantization & INT32 birikimi bir sonraki ölçeğe çevirmek ($m_0\,2^{-\mathit{sh}}$). \\
+residual stream & Blokların çıktılarını üst üste eklediği ana vektör yolu. \\
+RMSNorm & Vektörü karelerinin ortalamasının köküne bölen norm. \\
+RoPE & Konuma göre döndürmeyle konum kodlaması; bizde periyodik. \\
+scale (ölçek) & Bir tamsayının temsil ettiği gerçel birim. \\
+SiLU, SwiGLU & $u\sigma(u)$; SiLU kapılı MLP. \\
+softmax & Logitleri olasılığa çeviren normalize üstel. \\
+tied embeddings & Çıkış katmanının embedding tablosunu kullanması. \\
+token, sözlük & Modelin işlediği ayrık birim ve bunların kümesi ($V=\vocabSize$). \\
+Verilator, Yosys, nextpnr & Sırasıyla RTL simülatörü, sentez aracı ve yerleşim-yönlendirme aracı (açık kaynak). \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection{Semboller}
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.6cm}p{11.2cm}@{}}
+\toprule
+\thead{Sembol} & \thead{Anlamı} \\ \midrule
+\endhead
+$V$ & sözlük boyutu ($\vocabSize$); bağlama göre değer matrisi \\
+$C$ & model (embedding) boyutu; LM'de 32 \\
+$L$ & katman sayısı (2) \\
+$h$, $h_{kv}$, $d_k$ & sorgu kafası (4), KV kafası (2), kafa boyutu (8) \\
+$W$ & bant genişliği ($\bandW$); bağlama göre ağırlık matrisi \\
+$T$ & motorun konum kapasitesi ($\engineT$) \\
+$P$ & RoPE periyodu ($\ropeP$); Bölüm~\ref{sec:fpga}'de GEMV şerit sayısı (8) \\
+$x_t$, $h_t$ & $t$ anındaki girdi ve gizli durum \\
+$z$ & logit vektörü; GRU denklemlerinde update kapısı $z_t$ \\
+$r_t$, $\bar h_t$ & GRU reset kapısı ve aday durum \\
+$Q, K, V$ & query, key, value matrisleri \\
+$M$ & attention maskesi \\
+$R_m$, $\theta_k$ & $m$ konumunun RoPE döndürmesi, $k$. frekans \\
+$g$ & RMSNorm kazancı \\
+$s$, $q$, $\hat x$ & ölçek, nicemlenmiş tamsayı, geri çevrilmiş değer \\
+$m_0$, $\mathit{sh}$ & yeniden ölçekleme çarpanı ve kaydırması \\
+$\sat_b$ & $b$ bitlik işaretli aralığa doyurma \\
+$C_{\exp}$, $F$ & tamsayı softmax'ta $s_qs_k\log_2e\approx C_{\exp}2^{-F}$ \\
+$t_0$, $d$ & karar adımı ($\tZero$) ve eşlenik çiftte son farklı adımın uzaklığı \\
+$a$, $a^*$ & seçilen eylem, etiket eylemi \\
+\bottomrule
+\end{longtable}
+}

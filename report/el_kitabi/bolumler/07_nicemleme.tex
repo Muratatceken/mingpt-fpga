@@ -1,0 +1,184 @@
+\section{Nicemleme: float modelden bit-tam tamsayı programa}\label{sec:q}
+
+\begin{sezgi}
+Nicemleme (quantization), her gerçel sayıyı ``tamsayı $\times$ ölçek'' olarak yazmaktır; donanım yalnız tamsayılarla çalışır, ölçekler derleme anında sabitlenir ve çarpımlara katlanır.
+\end{sezgi}
+
+\subsection{Neden tamsayı?}
+
+Artix-7 gibi bir FPGA'de 8 bitlik bir çarpıcı birkaç LUT ya da bir DSP diliminin küçük bir kısmıdır; 32 bitlik kayan nokta bir çarpıcı ise yüzlerce LUT ve birkaç çevrimlik gecikme ister. Ağırlıkların INT8 olması belleği de 4 kat küçültür: LM'in $\lmParams$ parametresi yaklaşık 40~kB olur ve çip üstü BRAM'e sığar. Üçüncü ve bizim için en önemli neden \textbf{tekrarlanabilirlik}tir: tamsayı aritmetik tanımı gereği her platformda aynı sonucu verir. Python'daki tamsayı yorumlayıcı (\dosya{quant.py:IntRunner}) donanımın \emph{şartnamesi} olur ve RTL ona bit bit eşit olmak zorundadır.
+
+\subsection{Simetrik doğrusal nicemleme}
+
+\begin{ornek}[: beş sayı, INT8]
+\input{gen/ex_quant}
+\end{ornek}
+
+$x\in\R$, ölçek $s>0$ için $q=\sat_8(\round(x/s))$, $\hat x=s\,q$. $|x|\le127s$ ise doyum olmaz ve yuvarlama hatası $|x-\hat x|\le s/2$'dir. Ölçek küçüldükçe hata küçülür ama doyum riski artar; bu yüzden ölçek, sinyalin gerçekten aldığı değerlere göre seçilir.
+
+\paragraph{Kalibrasyon.} Ağırlıkların ölçeği doğrudan bilinir (her çıkış satırının en büyük mutlak değeri). Aktivasyonların ölçeği ise bir kalibrasyon kümesi üzerinde float program koşturularak bulunur (\dosya{quant.py:calibrate}). En büyük değer yerine $|x|$'in \%$99{,}99$'luk değeri kullanılır (\texttt{CALIB}); nadir uç değerler doyuma bırakılır, karşılığında bütün diğer değerler daha ince çözünürlük kazanır.
+
+\subsection{\texorpdfstring{GEMV: INT8 $\times$ INT8 $\to$ INT32 ve yeniden ölçekleme}{GEMV: INT8 x INT8 -> INT32 ve yeniden ölçekleme}}
+
+\begin{sezgi}
+Matris-vektör çarpımı tamamen tamsayıyla yapılır; sonucu bir sonraki tamponun ölçeğine getirmek için tek bir tamsayı çarpma ve bir sağa kaydırma yeter.
+\end{sezgi}
+
+\begin{ornek}[: $2\times4$ matris, \dosya{quant.py:qmul} ve \dosya{quant.py:requant} ile]
+\input{gen/ex_gemv}
+\end{ornek}
+
+\paragraph{Türetme.} Giriş $x\approx s_x x_q$. Derleyici giriş ölçeğini ağırlığa katlar: $W'=W\diag(s_x)$, sonra her çıkış satırı $k$ için $s_{w,k}=\max_i|W'_{ki}|/127$ ve $W_{q}=\round(W'/s_{w})$. O zaman
+\begin{equation}
+y_k=\sum_i W_{ki}x_i \approx \sum_i W'_{ki}x_{q,i}\approx s_{w,k}\underbrace{\sum_i W_{q,ki}\,x_{q,i}}_{a_k\ (\text{INT32})},\qquad
+y_{q,k}=\frac{y_k}{s_y}\approx a_k\,\frac{s_{w,k}}{s_y}.
+\end{equation}
+Gerçel oran $s_{w,k}/s_y$ derleme anında bir tamsayı çarpana ve kaydırmaya çevrilir \cite{jacob2018}: $s_{w,k}/s_y\approx m_0\,2^{-\mathit{sh}}$, $m_0\in[2^{15},2^{16})$. Bu aralık $m_0$'ın her zaman 16 bitin tamamını kullanmasını, yani göreli hatanın en çok $2^{-16}$ olmasını sağlar. Örneğin $0{,}0123$ için $(m_0,\mathit{sh})=(\qmulMzero,\qmulSh)$, geri dönüşüm $\qmulBack$, göreli hata $\qmulRelErr$. Yeniden ölçekleme yuvarlamalı kaydırmadır:
+\begin{equation}
+y_q=\sat_8\Bigl(\bigl\lfloor (a\,m_0+2^{\mathit{sh}-1})\,/\,2^{\mathit{sh}}\bigr\rfloor\Bigr).
+\end{equation}
+
+\paragraph{INT32 yeter mi?} Ağırlıklar $[-127,127]$'ye, aktivasyonlar $[-128,127]$'ye sınırlı olduğundan $C$ girişli bir satırda $|a|\le C\cdot127\cdot128$. En uzun satır $W_2$'dedir ($C=168$): $168\cdot 16\,256 = 2\,731\,008 < 2^{31}$; sapma terimi de eklense INT32 birikimci taşmaz.
+
+\begin{proje}
+GEMV'nin dört çıkış modu vardır (\dosya{quant.py:quantize}): \texttt{o8} INT8 tampona yazar; \texttt{radd} sonucu residual tampona (INT16) \emph{ekler}, böylece residual toplama ayrı bir komut gerektirmez; \texttt{lut} INT8 sonucu 256 girişli bir aktivasyon tablosundan (SiLU, tanh, sigmoid) geçirir; \texttt{logit} INT16 logit üretir. Residual tampon \texttt{R} INT16'dır ve ölçeği ikinin kuvvetidir ($2^{-F_R}$), böylece ona yazan ve ondan okuyan işlemler yalnız kaydırma kullanır.
+\end{proje}
+
+\subsection{Tamsayı RMSNorm}\label{sec:q-norm}
+
+\begin{ornek}[: \dosya{quant.py:norm\_int} ile]
+\input{gen/ex_int_norm}
+\end{ornek}
+
+$x/\rms(x)=x\sqrt n/\sqrt{\sum x_i^2+n\varepsilon}$. Tamsayı biçimde: $Q=\sum x_i^2+E$, $E=\round(n\varepsilon/s_x^2)$ ($\varepsilon$'un tamsayı karşılığı), $K=\round(\sqrt n\,2^{36})$ sabit. Kök tamsayı karekökle (\texttt{isqrt}) alınır; doğruluğu korumak için $Q$ önce $2^{2k}$ ile çarpılarak yaklaşık 40 bite normalize edilir, sonra bölme $\lfloor K2^k/\lfloor\sqrt{Q2^{2k}}\rfloor\rfloor$ ile yapılır. Çıkış ölçeği $2^{-z_f}$ ikinin kuvvetidir. $\|x/\rms(x)\|_\infty\le\sqrt n$ olduğundan (Bölüm~\ref{sec:tr}) $z_f=\lfloor\log_2(127/\sqrt n)\rfloor$ \emph{kanıtlanmış} bir doyumsuzluk sınırı verir; kalibrasyon bundan daha ince bir ölçek bulursa o kullanılır.
+
+\subsection{Tamsayı softmax}\label{sec:q-softmax}
+
+\begin{sezgi}
+$e^{x}$ yerine $2^{x}$ hesaplanır: tam kısım bir sağa kaydırma, kesirli kısım 256 girişli bir tablodur; normalizasyon tek bir bölme ile bulunan ters değerle çarpmadır.
+\end{sezgi}
+
+\begin{ornek}[: bir kafa, üç anahtar, \dosya{quant.py:attn\_int} ile]
+\input{gen/ex_int_softmax}
+\end{ornek}
+
+\paragraph{Türetme.} Tamsayı skor $\sigma_j=k_j\cdot q$ (INT8$\times$INT8, kesin). Gerçel skor $\alpha s_qs_k\sigma_j$ ($\alpha=1$, çünkü $1/\sqrt{d_k}$ $W_Q$'ya katlandı). Maksimumu çıkarıp (Bölüm~\ref{sec:dm}) iki tabanına geçilir:
+\begin{equation}
+e^{s_qs_k(\sigma_j-\mu)} = 2^{-u_j},\qquad u_j = (\mu-\sigma_j)\,s_qs_k\log_2 e\ \approx\ (\mu-\sigma_j)\,C_{\exp}\,2^{-F}.
+\end{equation}
+$u_j\ge0$'ın tam kısmı $n_j=\lfloor u_j\rfloor$, kesirli kısmın ilk 8 biti $k_j$ olsun. O zaman $2^{-u_j}\approx 2^{-k_j/256}\,2^{-n_j}$ ve
+\begin{equation}
+e_j = \texttt{EXP\_LUT}[k_j]\gg n_j,\qquad \texttt{EXP\_LUT}[k]=\round\bigl(2^{15}\cdot2^{-k/256}\bigr).
+\end{equation}
+$n_j>15$ ise $e_j=0$ alınır. Toplam $\Sigma=\sum_je_j$, ters değer $R=\lfloor2^{32}/\Sigma\rfloor$ (kafa başına \emph{bir} bölme) ve çıktı
+\begin{equation}
+y=\sat_8\Bigl(\bigl\lfloor\bigl((\textstyle\sum_j e_j v_j)R+2^{31}\bigr)/2^{32}\bigr\rfloor\Bigr).
+\end{equation}
+Lemma~\ref{lem:convex} gereği çıktının ölçeği $V$'nin ölçeğiyle aynıdır, ayrı bir yeniden ölçekleme gerekmez.
+
+\begin{lemma}[üstel tablonun hatası]\label{lem:explut}
+Kesirli kısmı 8 bite kesmenin göreli hatası $[0,\,2^{1/256}-1]\approx[0,\,0{,}27\%]$ aralığındadır; tablonun kendi yuvarlama hatası en çok $\expLutMaxRelErr$'tir.
+\end{lemma}
+\begin{proof}
+Gerçek kesir $f\in[k/256,(k+1)/256)$. $2^{-k/256}/2^{-f}=2^{f-k/256}\in[1,2^{1/256})$. Tablo değerleri $2^{14}$'ten büyüktür ($k\le255$ için $2^{15}2^{-255/256}>2^{14}$); $\pm1/2$'lik yuvarlama en çok $2^{-15}\approx3\cdot10^{-5}$ göreli hata verir, gerçekleşen en büyük değer $\expLutMaxRelErr$'tir.
+\end{proof}
+Kesme hatası her zaman aynı yöndedir (en büyük skor dışındaki ağırlıkları biraz büyütür) ve normalizasyon ortak çarpanın etkisini büyük ölçüde siler. Sağa kaydırmanın aşağı yuvarlaması küçük ağırlıklara ters yönde ayrı bir hata ekler. Şekil~\ref{fig:explut} tablo yaklaşımını ve göreli hatasını gösterir.
+
+\begin{figure}[htbp]\centering
+\fig{fig_exp_lut}
+\captionof{figure}{Şekil: $2^{-u}$'nun tablo ve kaydırmayla hesabı ($u$ 8 kesir bitine kesilmiş, $u\in[0,6]$). Solda tam değerle karşılaştırma, sağda göreli hata. Kesik çizgi Lemma~\ref{lem:explut}'deki $+0{,}27\%$ sınırı; $u$ büyüdükçe sağa kaydırmanın aşağı yuvarlaması küçük negatif hatalar ekler. \dosya{figs.py:fig\_exp\_lut}.}
+\label{fig:explut}
+\end{figure}
+
+\subsection{GRU durumu ve hata birikimi}\label{sec:q-gru}\label{sec:q-drift}
+
+\begin{ornek}[: \texttt{GRUUPD}, Q0.7]
+\input{gen/ex_gru_int}
+\end{ornek}
+
+GRU'da $z$ ve $\bar h$ sigmoid/tanh tablosundan Q0.7 olarak gelir ($1\equiv128$), durum $h$ da Q0.7'dir. Güncelleme $h'=h+z(\bar h-h)$ tamsayıda $h'=\sat_8\bigl(h+\lfloor(z(\bar h-h)+64)/128\rfloor\bigr)$ olur. Bir adımın bütün nicemleme hataları (GEMV yeniden ölçeklemesi, sigmoid/tanh tabloları, güncellemedeki en çok yarım LSB'lik yuvarlama) \emph{durumun içine} yazılır. Tekrarlama bunları ileri taşır; Lemma~\ref{lem:gru}'ün kısa yolu gradyanı koruduğu gibi bu hatayı da korur. Bantlı LM'de ise böyle bir durum yoktur: her karar, en çok 127 token eski INT8 K/V girdilerinden yeniden hesaplanır; hata birikemez, en fazla bant içinde sabit kalır. Şekil~\ref{fig:drift} bunu ölçer.
+
+\begin{figure}[htbp]\centering
+\fig{fig_int8_drift}
+\captionof{figure}{Şekil: float ve INT8 programın dört eylem logiti arasındaki mutlak farkın \%95'lik değeri, karar adımına göre (doğrulama, her modelin 3 tohumu). LM düz kalıyor, GRU büyüyor; yeşil kesikli çizgiler 16 bit durumlu GRU'dur (Proje II, aynı ağırlıklar). Kaynak \dosya{docs/decision/sonuclar/int8\_drift.json} (\dosya{sw/decision/int8\_drift.py}).}
+\label{fig:drift}
+\end{figure}
+
+Son adım aralığındaki hatanın ilk aralığa oranı LM'de $\driftLmLo$–$\driftLmHi$, GRU'da $\driftGruLo$–$\driftGruHi$ kattır. Karar düzeyindeki uyuşmayı Tablo~\ref{tab:int8} özetler.
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\thead{Model} & \thead{$n$} & \thead{Uyuşma} & \thead{Uyuşmazlık} & \thead{Marj $\ge0{,}2$ iken} & \thead{Float doğr.} & \thead{INT8 doğr.} \\ \midrule
+\tabinput{gen/tab_int8.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Float ve INT8 kararlarının uyuşması (doğrulama senaryoları). ``Marj'', float modelde en büyük iki logit arasındaki fark. Kaynak \dosya{mem/decision/<model>/export.json}.}
+\label{tab:int8}
+\end{table}
+
+Uyuşmazlıkların neredeyse tamamı modelin zaten kararsız olduğu (marjı küçük) senaryolardadır; marj $0{,}2$'nin üstündeyken uyuşma LM'de $1{,}000$, GRU'da $0{,}997$ ve üstüdür. Doğruluktaki değişim iki yönde de küçüktür: en büyüğü \texttt{gru\_s0}'da $+0{,}015$, \texttt{gru\_s1}'de $-0{,}009$.
+
+\paragraph{Deney: 16 bit durum (Proje II, S4).} Birikimin ne kadarı güncellemenin yuvarlamasından geliyor? Bunu ayırmak için durumu 16 bitte (Q0.15, $1\equiv2^{15}$) tutan bir mod eklendi. $h^{16}$ yalnız güncellemede kullanılır; GEMV'ler her adımda onun yuvarlanmış INT8 görüntüsünü okur:
+\begin{equation}
+h^{16}_t=\sat_{16}\Bigl(h^{16}_{t-1}+\Bigl\lfloor\frac{z\,(256\,\bar h-h^{16}_{t-1})+64}{128}\Bigr\rfloor\Bigr),\qquad
+h^{8}_t=\sat_8\Bigl(\Bigl\lfloor\frac{h^{16}_t+128}{256}\Bigr\rfloor\Bigr).
+\end{equation}
+Güncellemenin durum içine yazdığı yuvarlama böylece 256 kat incelir; GEMV yeniden ölçeklemesi, Q0.7 tablolar ve GEMV'lerin okuduğu 8 bitlik görüntü ise aynen kalır. Ağırlıklar aynıdır, yalnız durum biçimi değişir. Sonuç (Tablo~\ref{tab:hs16}, Şekil~\ref{fig:drift}'deki yeşil kesikli çizgiler): uyuşma üç tohumda da artar ($\hsAgreeA$, $\hsAgreeB$, $\hsAgreeC$), \texttt{gru\_s1}'in son aralıktaki hatası belirgin düşer, ama büyüme oranı $\driftHsLo$–$\driftHsHi$ kat ile sürer. Demek ki güncellemenin yuvarlaması birikimin bir parçasıdır, ana kaynağı değildir: kapı hesaplarının (GEMV ve tablolar) hatası her adımda $z(\bar h-h)$ yoluyla duruma girmeye devam eder. Planın bu adım için koyduğu ölçütlerden ``uyuşma $\ge0{,}99$'' iki tohumda tutar, \texttt{gru\_s0}'da tutmaz; ``büyüme yaklaşık 1 kat'' ölçütü tutmaz.
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\thead{Uyuşma}} & \multicolumn{2}{c}{\thead{INT doğr.}} & \multicolumn{2}{c}{\thead{Son hata (q95)}} & \multicolumn{2}{c}{\thead{Büyüme (kat)}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(l){8-9}
+\thead{Model} & \thead{8 bit} & \thead{16 bit} & \thead{8 bit} & \thead{16 bit} & \thead{8 bit} & \thead{16 bit} & \thead{8 bit} & \thead{16 bit} \\ \midrule
+\tabinput{gen/tab_hs16.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{GRU durumunun 8 ve 16 bit tutulması (doğrulama senaryoları). Son hata: adım 40--47 aralığında float ile tamsayı logitleri arasındaki farkın \%95'lik değeri; büyüme: bunun adım 0--7 aralığındakine oranı. Kaynak \dosya{mem/decision/gru\_s<k>\_h16/export.json}, \dosya{docs/decision/sonuclar/int8\_drift.json}.}
+\label{tab:hs16}
+\end{table}
+
+\begin{proje}
+Python tarafı \dosya{quant.py:enable\_hs16}; RTL'de \texttt{HRESET} ve \texttt{GRUUPD} komutlarının \texttt{mode[0]} biti 16 bitlik \texttt{hs16} belleğini açar ve \texttt{vrf[HS]}'ye yuvarlanmış 8 bitlik görüntüyü yazar (\dosya{rtl/zoo/zoo\_core.sv}). Dışa aktarılmış modeller \dosya{mem/decision/gru\_s\{0,1,2\}\_h16}. \texttt{gru\_s0\_h16} için $\streamSteps$ tokenlık bir akışta RTL (Verilator), Python \texttt{IntRunner} ve C yorumlayıcısı bit bit aynıdır (bu kitap hazırlanırken koşuldu). Bu bölümdeki diğer bütün GRU sayıları 8 bit durumlu Proje I modellerine aittir.
+\end{proje}
+
+\subsection{Doğrulama zinciri}
+
+Şekil~\ref{fig:zincir}, bir modelin PyTorch'tan kapı düzeyine kadar geçtiği beş karşılaştırmayı gösterir.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=4mm and 6mm,
+  num/.style={circle, draw=muted, fill=white, inner sep=0.6pt, font=\sffamily\tiny\bfseries, text=ink}]
+  \node[box, minimum width=17mm, minimum height=9mm, align=center] (pt) {PyTorch\\(float32)};
+  \node[box, right=of pt, minimum width=19mm, minimum height=9mm, align=center] (fr) {\texttt{ir.FloatRunner}\\(IR, float)};
+  \node[accbox, right=of fr, minimum width=19mm, minimum height=9mm, align=center] (ir) {\texttt{quant.IntRunner}\\(şartname)};
+  \node[accbox, right=of ir, minimum width=17mm, minimum height=9mm, align=center] (rtl) {Verilator\\\texttt{zoo\_core}};
+  \node[accbox, right=of rtl, minimum width=18mm, minimum height=9mm, align=center] (dt) {\texttt{decision\_top}\\$\leftrightarrow$ \texttt{hw\_ref}};
+  \node[goodbox, right=of dt, minimum width=15mm, minimum height=9mm, align=center] (gl) {kapı düzeyi\\netlist};
+  \foreach \a/\b/\n in {pt/fr/1, fr/ir/2, ir/rtl/3, rtl/dt/4, dt/gl/5}
+    \draw[flow] (\a) -- node[num, above=1.5mm]{\n} (\b);
+\end{tikzpicture}
+\captionof{figure}{Şekil: karar modellerinin doğrulama zinciri. Numaralı her ok, metindeki numaralı listenin bir karşılaştırmasıdır: 1 float yakınlığı, 2 karar uyuşması, 3–4 bit-tam eşitlik, 5 kapı düzeyinde 24/24 hash eşleşmesi.}
+\label{fig:zincir}
+\end{figure}
+
+\begin{enumerate}
+\item \textbf{PyTorch → IR.} Derleyici (\dosya{ir.py:compile\_llama}, \texttt{compile\_rnn}) modeli komut listesine çevirir; \texttt{FloatRunner} aynı listeyi float yürütür ve PyTorch çıktısına sayısal hassasiyet içinde eşit olmalıdır.
+\item \textbf{IR → tamsayı.} \texttt{quantize} ölçekleri sabitler; \texttt{IntRunner} donanımın birebir tanımıdır. Bu halkada beklenen \emph{eşitlik değil uyuşmadır} (önceki tablo).
+\item \textbf{Tamsayı → RTL.} \dosya{sw/zoo/export\_hw.py} bellek görüntülerini ve \texttt{tv.txt} altın vektörlerini yazar; \dosya{scripts/zoo\_sim.sh} Verilator ile \texttt{zoo\_core}'u koşturur ve her konumda logitleri bit bit karşılaştırır.
+\item \textbf{Karar yolu.} \texttt{decision\_top} (tokenlaştırıcı, motor, eylem seçimi, guard) \dosya{hw\_ref.py}'nin ürettiği izle adım adım karşılaştırılır.
+\item \textbf{Kapı düzeyi.} Sentezlenmiş netlist aynı 24 senaryoda yeniden koşturulur (Bölüm~\ref{sec:fpga}).
+\end{enumerate}
+
+\begin{uyari}
+\textbf{Belge–kod farkı (Proje II'de giderildi).} Proje I sürümündeki C referans yorumlayıcısı (\dosya{sw/c/zoo\_run.c}) \texttt{OP\_ATTN}'de $j=0..t$ döngüsü kuruyor, \emph{bant penceresini uygulamıyordu}; bu yüzden karar LM'i için bit-tam değildi ve Proje I zincirinin parçası olmadı (zincir Python \texttt{IntRunner} → RTL'dir). Proje II'de (S4) C'ye bant, halka KV tamponu ve 16 bit GRU durumu eklendi. \texttt{lm\_s0} ve \texttt{gru\_s0\_h16} için $\streamSteps$ tokenlık akışta C, Python ile bit bit aynıdır (\texttt{./zoo\_run mem/decision/lm\_s0 -{}-tv build/decision/long/lm\_s0\_tv.txt}, bu kitap hazırlanırken koşuldu). C yorumlayıcısı motor düzeyindedir (token → logit); karar yolu karşılaştırması (4. halka) C'de yoktur.
+\end{uyari}
+
+\begin{sorular}
+\soru{$m_0\in[2^{15},2^{16})$ koşulu neden göreli hatayı $2^{-16}$ ile sınırlar?}
+\soru{Örnek GEMV'de ikinci çıkış float'ta $-0{,}0860$, tamsayıda $-0{,}0836$. Hatanın kaynağı hangi adımdır?}
+\soru{Tamsayı softmax'ta $n_j>15$ için $e_j=0$ almak sonucu ne kadar etkileyebilir?}
+\soru{GRU'da INT8 hatasının birikip LM'de birikmemesinin yapısal nedeni nedir?}
+\soru{Nicemlemeden sonra doğruluğun bazen \emph{artması} nasıl açıklanabilir? Bu bir iyileştirme sayılır mı?}
+\end{sorular}

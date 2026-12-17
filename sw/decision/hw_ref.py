@@ -23,7 +23,7 @@ from pairs import generate_cell  # noqa: E402
 from policies import FSMPolicy, rule_action  # noqa: E402
 from tokenizer import bins_from_tokens, obs_tokens  # noqa: E402
 
-OUT = os.path.join(ROOT, "build", "decision")
+OUT = os.environ.get("HW_REF_OUT", os.path.join(ROOT, "build", "decision"))   # HW_REF_OUT: per-job directory (parallel soft-core runs)
 FNV0, FNVP = 0x811C9DC5, 0x01000193
 
 
@@ -62,6 +62,15 @@ def scenarios(n_scen, rng, steps=48):
             s["t"][35] = 450
             s["gc"][36] = 1
     return out[:n_scen]
+
+
+def long_scenarios(n_scen, steps):
+    """continuous streams longer than the engine context: the directed scenarios laid end to end, cut into
+    n_scen scenarios of `steps` steps (1 + 5*steps tokens; positions wrap mod T in the engine)."""
+    base = scenarios(max(12, n_scen * steps // 48 + 12), None)
+    cat = {c: np.concatenate([s[c] for s in base]) for c in base[0]}
+    assert len(cat["v"]) >= n_scen * steps
+    return [{c: cat[c][j * steps:(j + 1) * steps].copy() for c in cat} for j in range(n_scen)]
 
 
 def run_ref(scen, policy, q=None):
@@ -116,9 +125,11 @@ def main():
     name = sys.argv[1]
     policy = sys.argv[2] if len(sys.argv) > 2 else "lm"
     n = int(sys.argv[3]) if len(sys.argv) > 3 else 24
+    steps = int(sys.argv[4]) if len(sys.argv) > 4 else 48       # > 51: the engine stream passes T = 256
+    assert steps <= 255
     os.makedirs(OUT, exist_ok=True)
     rng = np.random.default_rng(7)
-    scens = scenarios(n, rng)
+    scens = scenarios(n, rng) if steps == 48 else long_scenarios(n, steps)
     write_obs(scens, os.path.join(OUT, "obs.mem"))
     q = None
     if policy == "lm":
@@ -133,7 +144,8 @@ def main():
         f.write(f"{len(rows)}\n")
         for r in rows:
             f.write(f"{r['base']} {r['n']} {r['hash']} " + " ".join(str(w) for w in r["words"]) + "\n")
-    print(json.dumps(dict(policy=policy, scenarios=len(rows), steps=sum(r["n"] for r in rows))))
+    print(json.dumps(dict(policy=policy, scenarios=len(rows), steps=sum(r["n"] for r in rows),
+                          tokens_per_scenario=1 + 5 * steps)))
 
 
 if __name__ == "__main__":

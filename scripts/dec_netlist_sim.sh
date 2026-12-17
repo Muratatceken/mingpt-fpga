@@ -8,6 +8,7 @@
 # LED16_G with every scenario matched: the trace hash the netlist computes for each episode equals the hash of
 # sw/decision/hw_ref.py.
 #   scripts/dec_netlist_sim.sh <model> [lm|gru|rule|fsm]      (after scripts/dec_pnr.sh <model> <policy>)
+#   CL=1: the closed-loop board top (after CL=1 scripts/dec_pnr.sh), tag <model>_<policy>_cl
 # Output: build/decision/netlist/<tag>/{netlist.v, build.log, sim.log}; RESULT line merged into model/decision/hw.json
 set -euo pipefail
 PY="${PYTHON:-$(command -v python3)}"
@@ -17,7 +18,9 @@ if [ "$(uname)" = Darwin ] && [ -z "${SDKROOT:-}" ] && [ -d "$XSDK" ] && \
    ! xcrun --show-sdk-path 2>/dev/null | grep -q "^$(xcode-select -p)"; then export SDKROOT="$XSDK"; fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-M="$1"; POL="${2:-lm}"; TAG="${M}_${POL}"
+M="$1"; POL="${2:-lm}"; TAG="${M}_${POL}"; TBDEF=()
+[ "${CL:-0}" = 1 ] && { TAG="${M}_${POL}_cl"; TBDEF=(-DCL); }
+[ "${SC:-0}" = 1 ] && { TAG="softcore_irq${IRQ:-0}"; TBDEF=(-DSC); }
 case "$POL" in lm|gru) PID=0 ;; rule) PID=1 ;; fsm) PID=2 ;; *) echo "bad policy"; exit 1 ;; esac
 PNR="build/decision/pnr/$TAG"; OUT="build/decision/netlist/$TAG"
 [ -f "$PNR/d.json" ] || { echo "missing $PNR/d.json (run scripts/dec_pnr.sh $M $POL first)"; exit 1; }
@@ -37,7 +40,7 @@ out = re.sub(r"(\(\*[^)]*\*\)\s*)*module (RAMB18E1|RAMB36E1)\b.*?endmodule", "",
 assert "module RAMB18E1" not in out and "module RAMB36E1" not in out
 open(sys.argv[2], "w").write(out)
 PYEOF
-sv2v -DNETLIST tb/tb_dec_board.sv -w "$OUT/tb.v"
+sv2v -DNETLIST ${TBDEF[@]+"${TBDEF[@]}"} tb/tb_dec_board.sv -w "$OUT/tb.v"
 T0=$(date +%s)
 verilator --binary --timing --timescale 1ns/1ps -j "${VJOBS:-4}" -Wno-fatal -Wno-lint -Wno-style \
   -Wno-SPECIFYIGN -Wno-MULTIDRIVEN -Wno-COMBDLY -Wno-INITIALDLY -Wno-UNOPTFLAT -Wno-TIMESCALEMOD \

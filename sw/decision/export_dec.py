@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "zoo"))
 from export_hw import export  # noqa: E402
 from ir import FloatRunner, compile_model  # noqa: E402
-from quant import IntRunner, calibrate, quantize  # noqa: E402
+from quant import IntRunner, calibrate, enable_hs16, quantize  # noqa: E402
 
 from contract import PAD, ROOT, contract_hash  # noqa: E402
 from models_dec import SPECS, DecisionLlama, build, periodic_rope  # noqa: E402
@@ -103,6 +103,7 @@ def main():
     ap.add_argument("--ntv", type=int, default=8)
     ap.add_argument("--nagree", type=int, default=None)
     ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--hs16", action="store_true", help="GRU: 16-bit recurrent state (HRESET/GRUUPD mode 1)")
     a = ap.parse_args()
     t0 = time.time()
     if a.run:
@@ -127,6 +128,8 @@ def main():
         cal.append([int(v) for v in x])
     rec_cal = calibrate(prog, cal)
     q = quantize(prog, rec_cal)
+    if a.hs16:
+        enable_hs16(q)
     os.makedirs(os.path.join(ROOT, "build", "decision"), exist_ok=True)
     pickle.dump(q, open(os.path.join(ROOT, "build", "decision", f"{a.name}.qprog.pkl"), "wb"))
     vseq, vy, vacc, vmeta = load_val()
@@ -141,7 +144,7 @@ def main():
     info = dict(name=a.name, run=a.run, random=a.random, spec=spec, contract_sha256=contract_hash(),
                 calibration=dict(source="train.npz", n=a.ncal, rng=12345,
                                  indices_sha256=hashlib.sha256(np.asarray(idx).tobytes()).hexdigest()),
-                agreement_val=ag, tv=dict(n=len(tv), lengths=[len(x) for x in tv]), seconds=round(time.time() - t0, 1))
+                hs16=bool(a.hs16), agreement_val=ag, tv=dict(n=len(tv), lengths=[len(x) for x in tv]), seconds=round(time.time() - t0, 1))
     json.dump(info, open(os.path.join(out, "export.json"), "w"), indent=1)
     print(json.dumps(dict(name=a.name, agreement={k: v for k, v in ag.items() if k != "disagreements"}, out=out), indent=1))
 

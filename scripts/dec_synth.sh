@@ -3,6 +3,8 @@
 #   scripts/dec_synth.sh guard                 independent safety guard alone (dec_guard)
 #   scripts/dec_synth.sh rule|fsm  <model>     decision_top with the rule / FSM policy (no engine)
 #   scripts/dec_synth.sh engine    <model>     decision_top with the integer LM/GRU engine of mem/decision/<model>
+#   scripts/dec_synth.sh plant                 the fixed-point plant alone (dec_plant; ROMs build/decision/cl/)
+#   scripts/dec_synth.sh softcore              PicoRV32 + 256 KB RAM + MMIO (sc_top; firmware build/softcore/fsm_irq0)
 # Model memories as initialised BRAM (as in a bitstream).  Observation ROM 1024 x 64 bit (test fixture).
 # Output: build/decision/synth/<tag>/{stat.txt,summary.json}; merged into model/decision/hw.json
 set -euo pipefail
@@ -16,11 +18,19 @@ case "$KIND" in
   rule)   TAG=rule;  TOP=decision_top; PARAMS="chparam -set POLICY 1 -set NWORDS 1024 decision_top;" ;;
   fsm)    TAG=fsm;   TOP=decision_top; PARAMS="chparam -set POLICY 2 -set NWORDS 1024 decision_top;" ;;
   engine) TAG="$M";  TOP=decision_top; PARAMS="chparam -set POLICY 0 -set NWORDS 1024 decision_top;" ;;
+  plant)  TAG=plant; TOP=dec_plant; PARAMS="" ;;
+  softcore) TAG=softcore; TOP=sc_top; PARAMS="" ;;
   *) echo "usage: $0 guard | rule|fsm|engine <model>"; exit 1 ;;
 esac
 OUT="build/decision/synth/$TAG"
 mkdir -p "$OUT"
 SRC=(rtl/decision/dec_pkg.sv rtl/decision/dec_guard.sv)
+VREAD=""
+[ "$KIND" = plant ] && SRC=(rtl/decision/dec_plant_pkg.sv rtl/decision/dec_plant.sv)
+if [ "$KIND" = softcore ]; then
+  SRC=(rtl/softcore/sc_top.sv); VREAD="read_verilog -defer third_party/picorv32/picorv32.v;"
+  PARAMS="chparam -set FW \"build/softcore/fsm_irq0/fw.hex\" -set OBS_FILE \"build/softcore/fsm_irq0/ref/obs.mem\" sc_top;"
+fi
 if [ "$TOP" = decision_top ]; then
   [ -f "mem/decision/$M/zoo_pkg.sv" ] || { echo "missing mem/decision/$M"; exit 1; }
   [ -f build/decision/obs.mem ] || { echo "missing build/decision/obs.mem (run scripts/dec_top.sh first)"; exit 1; }
@@ -29,7 +39,7 @@ if [ "$TOP" = decision_top ]; then
 fi
 sv2v -DSYNTHESIS "${SRC[@]}" -w "$OUT/design.v"
 t0=$(date +%s)
-yosys -q -l "$OUT/synth.log" -p "read_verilog -defer $OUT/design.v; $PARAMS hierarchy -top $TOP; \
+yosys -q -l "$OUT/synth.log" -p "read_verilog -defer $OUT/design.v; $VREAD $PARAMS hierarchy -top $TOP; \
   synth_xilinx -family xc7 -top $TOP -flatten; tee -q -o $OUT/stat.txt stat; \
   tee -q -o $OUT/ltp_$TAG.txt ltp -noff" > /dev/null
 cp "$OUT/stat.txt" "$OUT/stat_$TAG.txt"

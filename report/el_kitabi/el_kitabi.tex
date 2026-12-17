@@ -1,0 +1,159 @@
+% ---------------------------------------------------------------------------
+% FPGA üzerinde küçük dil modeli: çalışma el kitabı
+% Derleme: make el-kitabi   (veya: cd report/el_kitabi && python3 figs.py && latexmk -xelatex -outdir=build el_kitabi.tex)
+% Bütün sayılar, örnekler ve şekiller gen/ altında, figs.py ile repodaki dosyalardan üretilir.
+% ---------------------------------------------------------------------------
+\documentclass[a4paper,11pt,oneside,parskip=half-]{scrartcl}
+
+\usepackage{mathtools}
+\input{../stil}
+\usepackage{longtable}
+\input{gen/sayilar}
+\usepackage[section]{placeins}
+\usepackage{needspace}
+\makeatletter\@secpenalty=0\makeatother % ragged bottom: başlık önünde gereksiz boşluk bırakma
+% stil.tex'teki \kisim, yer imi için \enspace'i boşluğa çevirir (hyperref uyarısı olmasın)
+\renewcommand{\kisim}[2]{%
+  \clearpage
+  \phantomsection\addcontentsline{toc}{part}{Kısım #1\texorpdfstring{\enspace}{ } #2}%
+  \thispagestyle{empty}%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[accent] (current page.north west) rectangle ([yshift=-9.5cm]current page.north east);
+    \node[anchor=south west,text=white,font=\sffamily\bfseries\fontsize{15}{18}\selectfont]
+      at ([xshift=2.6cm,yshift=-6.4cm]current page.north west) {KISIM #1};
+    \node[anchor=north west,text=white,text width=15cm,align=left,font=\sffamily\bfseries\fontsize{26}{31}\selectfont\nohyph]
+      at ([xshift=2.6cm,yshift=-6.6cm]current page.north west) {#2};
+  \end{tikzpicture}%
+  \vspace*{8.6cm}%
+}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\bottomfraction}{0.6}
+\renewcommand{\textfraction}{0.12}
+\renewcommand{\floatpagefraction}{0.8}
+\setcounter{topnumber}{3}\setcounter{totalnumber}{4}
+
+\ihead{\sffamily\footnotesize\color{muted}FPGA'de küçük dil modeli\enskip·\enskip Çalışma el kitabı}
+\hypersetup{pdftitle={FPGA Üzerinde Küçük Dil Modeli: Çalışma El Kitabı},pdfauthor={},
+  pdfsubject={Dil modelinden attention'a, nicemlemeden FPGA gerçeklemesine}}
+
+% ------------------------------ kitap kutuları --------------------------------
+\newtcolorbox{proje}{enhanced,breakable,colback=goodsoft,colframe=good,boxrule=0pt,leftrule=2.6pt,
+  arc=0pt,outer arc=0pt,left=8pt,right=8pt,top=5pt,bottom=5pt,fontupper=\small,
+  title={Bizim projede},fonttitle=\sffamily\bfseries\small,coltitle=good,colbacktitle=goodsoft,
+  attach title to upper,after title={.\enspace}}
+\newtcolorbox{sezgi}{enhanced,colback=accentsoft,colframe=accentsoft,arc=2pt,left=9pt,right=9pt,
+  top=6pt,bottom=6pt,title={Tek cümleyle},fonttitle=\sffamily\bfseries\small,coltitle=accent,
+  attach title to upper,after title={.\enspace}}
+\newtcolorbox{ornek}[1][]{enhanced,colback=paper,colframe=rule,boxrule=0.5pt,arc=2pt,
+  left=8pt,right=8pt,top=5pt,bottom=5pt,title={Sayısal örnek#1},fonttitle=\sffamily\bfseries\small,
+  coltitle=ink,colbacktitle=paper,attach title to upper,after title={.\enspace}}
+\newtcolorbox{sinabox}{enhanced,breakable,colback=white,colframe=warm,boxrule=0.6pt,arc=2pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,title={Kendini sına},fonttitle=\sffamily\bfseries\small,
+  coltitle=white,colbacktitle=warm}
+\newcounter{soru}[section]
+\newcommand{\soru}[1]{\refstepcounter{soru}\item[\textsf{\textbf{S\thesection.\thesoru}}] #1}
+\newenvironment{sorular}{\begin{sinabox}\begin{itemize}[leftmargin=3.2em,itemsep=3pt]}{\end{itemize}\end{sinabox}}
+\newcommand{\cevap}[2]{\item[\textsf{\textbf{C#1}}] #2}
+
+\theoremstyle{definition}
+\newtheorem{lemma}[onerme]{Lemma}
+\newtheorem{tanim}[onerme]{Tanım}
+\tcolorboxenvironment{lemma}{enhanced,breakable,colback=accentsoft,colframe=accent,
+  boxrule=0pt,leftrule=2.6pt,arc=0pt,outer arc=0pt,left=8pt,right=8pt,top=4pt,bottom=4pt,
+  before skip=10pt,after skip=10pt}
+\tcolorboxenvironment{tanim}{enhanced,breakable,colback=paper,colframe=muted,
+  boxrule=0pt,leftrule=2.6pt,arc=0pt,outer arc=0pt,left=8pt,right=8pt,top=4pt,bottom=4pt,
+  before skip=10pt,after skip=10pt}
+
+\ExplSyntaxOn
+\tl_new:N \l__ek_dosya_tl
+\NewDocumentCommand{\dosya}{m}{
+  \tl_set:Nn \l__ek_dosya_tl {#1}
+  \tl_replace_all:Nnn \l__ek_dosya_tl {/} {/\penalty\exhyphenpenalty}
+  \tl_replace_all:Nnn \l__ek_dosya_tl {\_} {\_\penalty\exhyphenpenalty}
+  \texttt{\small \l__ek_dosya_tl}
+}
+\ExplSyntaxOff
+\newcommand{\fig}[2][\linewidth]{\includegraphics[width=#1]{gen/#2.pdf}}
+\DeclareMathOperator{\softmax}{softmax}
+\DeclareMathOperator{\rms}{rms}
+\DeclareMathOperator{\SiLU}{SiLU}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\sat}{sat}
+\DeclareMathOperator{\round}{round}
+\newcommand{\R}{\mathbb{R}}
+\setlength{\tabcolsep}{5pt}
+
+% ===========================================================================
+\tracinglostchars=2
+\begin{document}
+
+\begin{titlepage}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[accent] (current page.north west) rectangle ([yshift=-12.2cm]current page.north east);
+  % dekoratif: bantlı attention maskesi
+  \begin{scope}[shift={([xshift=-7.4cm,yshift=-2.7cm]current page.north east)}]
+    \foreach \i in {0,...,15} {
+      \foreach \j in {0,...,15} {
+        \pgfmathtruncatemacro{\rel}{\i-\j}
+        \ifnum\rel<0 \else\ifnum\rel<5
+          \fill[white!85!accent] (0.36*\j,-0.36*\i) rectangle ++(0.32,-0.32);
+        \else
+          \fill[white!22!accent] (0.36*\j,-0.36*\i) rectangle ++(0.32,-0.32);
+        \fi\fi
+      }
+    }
+  \end{scope}
+  \node[anchor=north west, text=white, font=\sffamily\bfseries\fontsize{12}{14}\selectfont]
+    at ([xshift=2.6cm,yshift=-2.6cm]current page.north west) {BİTİRME PROJESİ \enspace·\enspace ÇALIŞMA EL KİTABI};
+  \node[anchor=north west, text=white, align=left, font=\sffamily\bfseries\fontsize{27}{33}\selectfont]
+    at ([xshift=2.6cm,yshift=-3.6cm]current page.north west)
+    {FPGA'de\\Küçük Dil\\Modeli};
+  \node[anchor=north west, text=white!88!accent, text width=9.2cm, align=left, font=\sffamily\fontsize{13}{17}\selectfont\nohyph]
+    at ([xshift=2.6cm,yshift=-8.4cm]current page.north west)
+    {Token'dan attention'a, RNN'den Transformer'a, float'tan tamsayıya ve PyTorch'tan kapı düzeyi netliste};
+\end{tikzpicture}
+
+\vspace*{11.4cm}
+
+\begin{minipage}{\textwidth}
+\sffamily
+{\large\bfseries\color{ink} Nasıl okunur?}\par\medskip
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}L@{}}
+\textcolor{muted}{Her kavram için} & önce tek cümlelik sezgi, sonra gerçekten hesaplanmış küçük bir sayısal örnek, sonra neden gerektiği, sonra matematik (tanım, türetme, ispat) ve en sonda kodumuzda nerede olduğu (\emph{Bizim projede} kutusu) \\
+\textcolor{muted}{Sayılar} & kitaptaki her sayı \dosya{report/el\_kitabi/figs.py} tarafından repodaki modellerden, JSON kayıtlarından ve bellek görüntülerinden üretilir; elle yazılmış sonuç yoktur. Model sonuçları yalnız \textbf{doğrulama} bölümüne aittir, test bölümü kapalıdır \\
+\textcolor{muted}{Terimler} & teknik terimler İngilizce bırakıldı (embedding, attention, hidden state, quantization, scale, KV cache…); Ek~B'de sözlük var \\
+\textcolor{muted}{Bölüm sonları} & \emph{Kendini sına} soruları; kısa cevaplar Ek~A'da \\
+\end{tabularx}
+\end{minipage}
+\end{titlepage}
+
+\pagenumbering{roman}
+{\hypersetup{linkcolor=ink}\tableofcontents}
+\clearpage
+\pagenumbering{arabic}
+
+\input{bolumler/00_harita}
+
+\kisim{I}{Dil modelinin temelleri}
+\input{bolumler/01_dil_modeli}
+\input{bolumler/02_rnn}
+\input{bolumler/03_lstm_gru}
+
+\kisim{II}{Attention ve Transformer}
+\input{bolumler/04_attention}
+\input{bolumler/05_transformer}
+
+\kisim{III}{Bizim modelimiz: uydu karar problemi}
+\input{bolumler/06_karar}
+
+\kisim{IV}{Tamsayıya ve donanıma}
+\input{bolumler/07_nicemleme}
+\input{bolumler/08_fpga}
+
+\appendix
+\input{bolumler/ek_cevaplar}
+\input{bolumler/ek_sozluk}
+\input{bolumler/kaynaklar}
+
+\end{document}

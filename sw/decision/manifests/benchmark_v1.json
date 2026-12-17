@@ -1,0 +1,90 @@
+{
+ "benchmark": "v1",
+ "contract_sha256": "0b1ea82508605a72f9dfbb8c3f0e1ad9c8e463e5fa36c26b79e788067af99b6c",
+ "metric_version": "D5.1 v1",
+ "git": "c00bf98",
+ "reproduce": "make dec-benchmark  (scripts/dec_benchmark.sh: dataset.py all + train_v2 into a temporary tree, then this comparison)",
+ "seed_namespaces": {
+  "val": "val",
+  "test": "test",
+  "train": "train",
+  "train_v2": "train_v2_oc",
+  "closed_loop_val": "val_cl",
+  "closed_loop_test": "test_cl"
+ },
+ "splits": {
+  "val": {
+   "identical": true,
+   "checked": {
+    "n_pairs": true,
+    "seq_sha256": true,
+    "y_sha256": true,
+    "acc_sha256": true,
+    "counts": true
+   },
+   "sha": {
+    "seq_sha256": "76f7036c3119b1c3c4f54c2a56eef509c995ae7bd1a158a082ac5a9ebd8e750d",
+    "y_sha256": "16c7a79b14bc774b3cb541615c214ac46a6f6341e24f27f9e7595ab352379f6d",
+    "acc_sha256": "7d8e367733727b173e744d3342048198d406c86503223367e4614b86298398a4"
+   }
+  },
+  "test": {
+   "identical": true,
+   "checked": {
+    "n_pairs": true,
+    "seq_sha256": true,
+    "y_sha256": true,
+    "acc_sha256": true,
+    "counts": true
+   },
+   "sha": {
+    "seq_sha256": "c73a4bb9968346b0d3f6e888b8ec24305f0eb6291e2ae9eaec2e8f02ab3c7dc9",
+    "y_sha256": "e087bdc804cc29c1cab64c96478d60b99845d5837832de360e39ed6332549d76",
+    "acc_sha256": "eefbe39687e7d8b8a1db798dcacd6547f0033ba36412ea00238f40cd30f7d36e"
+   }
+  },
+  "train": {
+   "identical": true,
+   "checked": {
+    "n_episodes": true,
+    "X_sha256": true,
+    "Y_sha256": true,
+    "n_labels": true,
+    "label_dist": true
+   },
+   "sha": {
+    "X_sha256": "d0a6be8b5125a6672c30189ae87d0639ed10258499435f2c28d03c8321392886",
+    "Y_sha256": "e2e81881efb9571c742c30db0afaa5c2c5c956b36265aa3f8ade1ae633c894a7"
+   }
+  },
+  "train_v2": {
+   "identical": true,
+   "checked": {
+    "n_episodes": true,
+    "X_sha256": true,
+    "Y_sha256": true,
+    "n_labels": true,
+    "label_dist": true,
+    "base_X_sha256": true
+   },
+   "sha": {
+    "X_sha256": "000535049d88cab26b262ad3ed473b7b5327ef280b19468cc69b204beb69cde9",
+    "Y_sha256": "38717adde53079f93082d6259bd954f4f0c7e69508b00eba70ce97c218fb8d68",
+    "base_X_sha256": "d0a6be8b5125a6672c30189ae87d0639ed10258499435f2c28d03c8321392886"
+   }
+  }
+ },
+ "all_identical": true,
+ "closed_loop_sets": {
+  "val_cl": {
+   "n": 1200,
+   "steps": 80,
+   "params_sha256": "e52bb400a46a8acbf6d04ac2dae13fecd4408fbe1fc92ef2643cb87297c49491"
+  },
+  "test_cl": {
+   "n": 1200,
+   "steps": 80,
+   "params_sha256": "5ca1161b484255d7b13a6c5f7287478831efe8199b0c41c9460d27f9aa25225c"
+  }
+ }
+}

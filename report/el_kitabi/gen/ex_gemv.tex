@@ -1,0 +1,10 @@
+
+\begin{gather*}
+W = \begin{bmatrix}0{,}20 & -0{,}45 & 0{,}10 & 0{,}33 \\ -0{,}12 & 0{,}05 & 0{,}60 & -0{,}25\end{bmatrix},\quad x = \begin{bmatrix}0{,}8 \\ -0{,}3 \\ 0{,}5 \\ 1{,}1\end{bmatrix},\quad y = Wx = \begin{bmatrix}0{,}7080 \\ -0{,}0860\end{bmatrix} \\[3pt]
+s_x = 0{,}00866,\qquad x_q = \begin{bmatrix}92 & -35 & 58 & 127\end{bmatrix}^{\!\top} \\[3pt]
+W' = W s_x,\ \ s_{w,k} = \frac{\max_i|W'_{ki}|}{127},\ \ W_q = \begin{bmatrix}56 & -127 & 28 & 93 \\ -25 & 11 & 127 & -53\end{bmatrix} \\[3pt]
+\text{INT32 birikim: } a = W_q x_q = \begin{bmatrix}23032 \\ -2050\end{bmatrix},\qquad s_y = \frac{\max|y|}{127} = 0{,}00557 \\[3pt]
+\frac{s_{w,k}}{s_y} \approx m_{0,k}\,2^{-\mathit{sh}_k}:\ \
+(m_0,\mathit{sh}) = (46180, 23),\ (61574, 23) \\[3pt]
+y_q = \Bigl\lfloor \frac{a\,m_0 + 2^{\mathit{sh}-1}}{2^{\mathit{sh}}} \Bigr\rfloor = \begin{bmatrix}127 \\ -15\end{bmatrix},\qquad s_y\,y_q = \begin{bmatrix}0{,}7080 \\ -0{,}0836\end{bmatrix} .
+\end{gather*}

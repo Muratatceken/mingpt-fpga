@@ -1,0 +1,134 @@
+\section{Bizim görevimiz: telemetriden eylem kararı}\label{sec:karar}
+
+\begin{sezgi}
+Model her zaman adımında uydunun gerilim, akım ve sıcaklık ölçümlerini token olarak okur ve \texttt{MODE} tokenının hemen ardından gelecek \emph{eylem tokenını} tahmin eder; bu tahmin, bağımsız bir güvenlik katmanından (guard) geçip uygulanır.
+\end{sezgi}
+
+\subsection{Problem}
+
+Benzetimde (\dosya{sw/decision/sim.py}) bir güç alt sistemi (batarya, güneş paneli, faydalı yük) ve dört arıza türü vardır: sağlam, gerilim sensörünün takılması, batarya kapasite kaybı, aşırı akım (geçici ya da aralıklı). Her adımda dört eylemden biri seçilir:
+\texttt{NORMAL} (0), \texttt{YUKU\_KAPAT} (1, faydalı yükü kapat), \texttt{KISITLI\_MOD} (2), \texttt{GUVENLI\_MOD} (3). Önemli olan, \emph{aynı anlık ölçümün} farklı geçmişlerde farklı eylem gerektirmesidir: takılı bir sensörün gösterdiği ``normal'' gerilim ile gerçekten normal gerilim, yalnız geçmişteki bir yük değişimine verilen tepkiyle ayırt edilir. Görev bu yüzden bir \emph{dizi modelleme} görevidir.
+
+\subsection{Tokenlar ve karar konumu}
+
+Her adım beş token üretir: \texttt{V I T MODE ACT}. Dizi \texttt{BOS} ile başlar; $k$. adım $1+5k,\dots,5+5k$ konumlarını kaplar. Karar, $k$. adımın \texttt{MODE} tokenında, yani $4+5k$ konumunda okunur. Orada modelin ilk dört logiti (eylem tokenları 0–3) alınır; diğer 60 token maskelenir. Tablo~\ref{tab:tokens} bir doğrulama senaryosunun ilk iki adımını ve karar adımını gösterir.
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}rrlrl@{}}
+\toprule
+\thead{konum} & \thead{adım} & \thead{rol} & \thead{id} & \thead{token} \\ \midrule
+\tabinput{gen/tab_tokens_a.tex}
+\multicolumn{5}{c}{$\vdots$}\\
+\tabinput{gen/tab_tokens_b.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Bir doğrulama senaryosunun ilk iki adımı ve karar adımı ($t_0=\tZero$, karar konumu $\decPos$). Konum $235$'te bir önceki adımda uygulanan \texttt{YUKU\_KAPAT} eylemi görülüyor. \dosya{figs.py:ex\_tokens}.}
+\label{tab:tokens}
+\end{table}
+
+\paragraph{Eylemin çözülmesi.} $a=\arg\max_{j\in\{0..3\}} z_j$; eşitlikte \emph{daha ağır} eylem seçilir. Kodda bu \texttt{3 - argmax(flip(z))} olarak yazılır, çünkü \texttt{argmax} eşitlikte ilk indeksi döndürür. RTL'deki \texttt{dec\_action\_select} aynı kuralı karşılaştırıcılarla uygular.
+
+\paragraph{Uygulanan eylem geri beslenir.} Guard modelin önerisini değiştirebilir (ör. sıcaklık sınırı aşıldıysa \texttt{GUVENLI\_MOD}'u zorlar). Bir sonraki adımın \texttt{ACT} tokenı \emph{uygulanan} eylemdir, önerilen değil. Böylece model kendi geçmişini değil, sistemin gerçek geçmişini görür.
+
+\subsection{Etiketler: karşı-olgusal ileri koşturma}
+
+Bir adımda ``doğru eylem'' nedir? Etiketleyici (\dosya{labeler.py}) benzetimin durumunu dört kez kopyalar, her kopyada başka bir ilk eylemi uygular ve $H$ adım ileri koşturur. Her dal için güvenlik ihlali, karşılanmayan arıza gereği ve gereksiz hizmet kaybı maliyetleri sırayla (sözlük sıralamasıyla) karşılaştırılır. İlk iki maliyette en iyiye eşit, üçüncüsünde en iyiye bir tolerans içinde yakın olan eylemler \emph{kabul edilebilir küme}yi oluşturur; değerlendirme bu kümeye göre yapılır. Eğitim etiketi $a^*$ ise maliyeti en küçük yapan eylemlerin en ağırıdır (çözücüyle aynı eşitlik kuralı). Kayıp her bölümün bütün karar konumlarında hesaplanır.
+
+Eğitim derlemi $\trEpisodes$ bölümden ve $\trLabels$ karar etiketinden oluşur. Etiket dağılımı dengesizdir: \texttt{NORMAL} \%$\trDistNormal$, \texttt{YUKU\_KAPAT} \%$\trDistYuk$, \texttt{KISITLI\_MOD} \%$\trDistKisitli$, \texttt{GUVENLI\_MOD} \%$\trDistGuvenli$.
+
+\subsection{Eşlenik çiftler ve çift doğruluğu}
+
+Ortalama doğruluk, geçmişi hiç kullanmayan bir modeli de iyi gösterebilir: çoğu adımda anlık ölçüm yeterlidir. Bunu ayırmak için doğrulama kümesi \emph{eşlenik çiftlerden} kurulur (\dosya{pairs.py}). Bir çiftin iki üyesi (A, B) karar adımı $t_0$'dan önceki son $d$ adımda \emph{token token aynıdır}, ama daha eski geçmişleri farklıdır ve doğru eylemleri farklıdır (kabul edilebilir kümeler ayrıktır):
+\begin{itemize}[itemsep=1pt]
+  \item \texttt{BAT\_SEN}: A takılı gerilim sensörü (\texttt{KISITLI\_MOD}), B batarya kapasite kaybı (\texttt{GUVENLI\_MOD});
+  \item \texttt{SEN}: A sağlam (\texttt{NORMAL}), B takılı sensör (\texttt{KISITLI\_MOD});
+  \item \texttt{OC}: A tek geçici aşırı akım (\texttt{NORMAL}), B aralıklı aşırı akım (\texttt{KISITLI\_MOD}).
+\end{itemize}
+$d=t_0-(\text{iki üyenin farklı olduğu son adım})$; $d\in\{2,8,16,32\}$. \textbf{Çift doğruluğu}: iki üyenin ikisinde de seçilen eylem kabul edilebilir kümededir. Doğrulama kümesi $\valPairs$ çift, yani $\valScen$ senaryo içerir; hepsinde $t_0=\tZero$.
+
+\begin{lemma}[belleksiz politika]\label{lem:memless}
+Kararı yalnız son $d$ adımın tokenlarından veren her politikanın çift doğruluğu $0$'dır.
+\end{lemma}
+\begin{proof}
+İki üyenin girdisi aynı olduğundan önerdikleri eylem aynıdır. Kabul edilebilir kümeler ayrık olduğundan aynı eylem en çok bir üyede kabul edilebilir.
+\end{proof}
+
+Yalnız son adımın ölçümüne bakan kural politikası (\dosya{policies.py:rule\_action}) bu yüzden bütün $d$'lerde tam olarak $0$ alır; senaryo doğruluğu yine de $0{,}49$'dur. Çift doğruluğu, ezberlenmiş eşiklerden değil \emph{geçmişin kullanılmasından} gelen başarıyı ölçer.
+
+\begin{lemma}[$d=32$'de LM negatif kontrolü]\label{lem:d32}
+Bantlı LM'imizin $d=32$ çiftlerinde çift doğruluğu tam olarak $0$'dır.
+\end{lemma}
+\begin{proof}
+Son farklı adım $s=t_0-d$ olsun. O adımın son tokenı (\texttt{ACT}) $5+5s$ konumundadır. Karar konumu $4+5t_0$ olduğuna göre, iki üyede $6+5s,\dots,4+5t_0$ konumları aynıdır: en az $5d-1$ token. $d=32$ için bu $159$ tokendır. Lemma~\ref{lem:rf} gereği karar yalnız son $\ctxEff$ tokena bağlıdır, $\ctxEff<159$. İki üyede bu tokenlar ve mutlak konumları (ikisinde de $t_0=\tZero$) aynıdır, dolayısıyla logitler bit bit aynıdır. Lemma~\ref{lem:memless} ile sonuç $0$'dır.
+\end{proof}
+
+Bu bir başarısızlık değil, bir \emph{deney kontrolüdür}: ölçüm altyapısı doğruysa LM'in $d=32$'de tam olarak $0$ alması gerekir, aldı da. $d=16$'da aynı tokenlar $79<127$'dir, fark pencerenin içindedir.
+
+\subsection{Eğitim ve sonuçlar (doğrulama bölümü)}
+
+Öğrenen iki model üçer tohumla eğitildi. Şekil~\ref{fig:training} eğitim boyunca doğrulama çift doğruluğunu, Tablo~\ref{tab:val} ve Şekil~\ref{fig:valbyd} son sonuçları verir.
+
+\begin{figure}[htbp]\centering
+\fig{fig_training}
+\captionof{figure}{Şekil: eğitim boyunca doğrulama çift doğruluğu, üç tohum (\dosya{model/decision/runs/v1}).}
+\label{fig:training}
+\end{figure}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\thead{Yöntem} & \thead{Senaryo doğr.} & \thead{Çift doğr.} & \thead{$d=2$} & \thead{$d=8$} & \thead{$d=16$} & \thead{$d=32$} \\ \midrule
+\tabinput{gen/tab_val.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Doğrulama sonuçları ($\valPairs$ çift; öğrenen modellerde 3 tohumun ortalaması $\pm$ standart sapma). Kaynak: \dosya{docs/decision/sonuclar/val\_results.json}. Test bölümü bu kitapta kullanılmadı.}
+\label{tab:val}
+\end{table}
+
+\begin{figure}[htbp]\centering
+\fig{fig_val_by_d}
+\captionof{figure}{Şekil: $d$'ye göre çift doğruluğu. Kural her yerde $0$ (Lemma~\ref{lem:memless}); LM $d=32$'de $0$ (Lemma~\ref{lem:d32}).}
+\label{fig:valbyd}
+\end{figure}
+
+\paragraph{Ne okuyoruz?} Sonuçlar dört şey söylüyor:
+\begin{itemize}
+  \item Elle tasarlanmış FSM (açık bellek yazmaçlarıyla: aşırı akım sayacı, yük tepkisi izleyicisi) en iyi ortalamayı alıyor ($\pairFsm$). Problem küçük ve kuralları bilinen bir problem; öğrenen modellerin buna yaklaşması beklenir, geçmesi beklenmez.
+  \item GRU ($\pairGru$) $d=32$'de de başarılı ($\gruDThirtyTwo$): sınırsız ama bulanık bellek.
+  \item LM ($\pairLm$) pencere içinde ($d\le16$) GRU'ya yakın, $d=32$'de tasarım gereği $0$. Ortalamadaki farkın büyük kısmı bu sütundan geliyor.
+  \item Pencere içinde iki öğrenen modelin de zayıf olduğu yer \texttt{OC} şablonudur (kaynak dosyadaki şablon tablosunda GRU ve LM için yaklaşık $0{,}5$–$0{,}65$). Tek geçici aşırı akımla aralıklı aşırı akımı ayırmak, olayları \emph{saymayı} gerektirir.
+\end{itemize}
+
+\subsection{Model geçmişin neresine bakıyor?}
+
+Şekil~\ref{fig:influence} kararın geçmişteki her tokena ne kadar duyarlı olduğunu gradyanla ölçer.
+
+\begin{figure}[htbp]\centering
+\fig{fig_influence}
+\captionof{figure}{Şekil: karar logitinin, karar tokenından $r$ token gerideki embedding'e göre gradyan normu ($\inflN$ rastgele doğrulama senaryosu, medyan ve çeyrekler arası bant; \texttt{lm\_s0}, \texttt{gru\_s0}). LM için $r\ge127$'de gradyan \emph{tam olarak} sıfırdır (koşulda doğrulandı); GRU'da düşer ama sıfır olmaz. \dosya{figs.py:fig\_influence}.}
+\label{fig:influence}
+\end{figure}
+
+LM'in pencere içindeki ortalama duyarlılığı $\lmInflWin$; GRU'nun son dört tokendaki $\gruInflNear$ olan duyarlılığı 127 tokendan ötede $\gruInflFar$'e iniyor. İki model geçmişi farklı biçimde kullanıyor: LM pencere içinde her yere ``eşit erişimli'', GRU ise yakın geçmişe ağırlık verip uzak geçmişi zayıf bir izle taşıyor. 5 tokenlık periyodik desen, adım yapısının (\texttt{V I T MODE ACT}) izidir.
+
+\begin{figure}[htbp]\centering
+\fig{fig_attention_maps}
+\captionof{figure}{Şekil: \texttt{lm\_s0}'ın bir \texttt{\attPairTemplate} çiftinde ($d=\attPairD$, doğrulama çifti \#\attPairIndex, iki üye de doğru) karar tokenından son 64 anahtara attention ağırlıkları. Satırlar katman (K) ve kafa (H); beyaz çizgiler adım sınırları; turuncu kutu iki üyenin farklı olduğu son adım ($t_0-d=39$). \dosya{figs.py:fig\_attention\_maps}.}
+\label{fig:attmaps}
+\end{figure}
+
+Haritada (Şekil~\ref{fig:attmaps}) iki şey okunur. (i) Katman 0'ın (K0) haritaları iki üyede neredeyse aynıdır. İlk katmanda key ve query yalnız tokenın kendisine ve konumuna bağlıdır; iki üyede farklı olan tek şey turuncu kutudaki (ve daha eski) tokenlardır. (ii) Katman 1'in (K1) haritaları belirgin biçimde ayrışır: B üyesinde H2 ve H3, 42. ve 43. adımlardaki birkaç tokena yoğun bakar. Oysa bu tokenlar iki üyede \emph{aynıdır}, turuncu adıma ise iki üyede de neredeyse hiç bakılmaz. Farkı oraya katman 0 taşımıştır: 42. adımdaki bir konumun katman-0 çıktısı 64 tokenlık penceresinde 39. adımı da görür (Lemma~\ref{lem:rf}). İkinci katman farkı, onu özetlemiş sonraki konumlardan okur.
+
+Attention haritası yine de \emph{açıklama} değildir: bir kafanın bir tokena yüksek ağırlık vermesi, kararın o tokena dayandığını tek başına kanıtlamaz (değer vektörü küçük olabilir, sonraki katman bilgiyi başka yere taşıyabilir). Gradyan grafiği ile birlikte okunduğunda daha güvenilir bir resim verir.
+
+\begin{proje}
+Eğitim: \dosya{sw/decision/train\_policy.py}; modeller \dosya{model/decision/\{lm,gru\}\_s\{0,1,2\}.pt}; değerlendirme \dosya{evaluate\_dec.py}; sonuçlar \dosya{docs/decision/sonuclar/}. Proje I'in bütün sayıları doğrulama bölümündendir; test bölümü M1 onayından sonra bir kez açılacaktır.
+\end{proje}
+
+\begin{sorular}
+\soru{Kural politikasının senaryo doğruluğu $0{,}49$ iken çift doğruluğu neden tam $0$'dır? Lemma~\ref{lem:memless}'u kullanın.}
+\soru{Lemma~\ref{lem:d32}'un ispatında ``mutlak konumlar da aynı'' koşulu neden gerekli? RoPE göreli olduğu halde bu koşul nerede kullanılıyor?}
+\soru{$W=32$, iki katmanlı bir LM'in hangi $d$ değerlerinde çift doğruluğu kesin $0$ olur?}
+\soru{Maliyeti eşit eylemler arasında etiket olarak en ağırını seçmek neden güvenli tarafta kalmaktır?}
+\soru{Attention haritasında yüksek ağırlık, kararın o tokena dayandığını neden kanıtlamaz?}
+\end{sorular}

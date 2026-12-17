@@ -1,0 +1,230 @@
+\section{FPGA'de gerçekleme}\label{sec:fpga}
+
+\begin{sezgi}
+Donanımımız ``bir modelin devresi'' değil, küçük bir \emph{işlemcidir}: modeli bir komut listesi olarak ROM'dan okur ve her komutu (GEMV, NORM, ATTN, …) bunun için tasarlanmış ortak bir birimde yürütür; model değişince yalnız bellek görüntüleri değişir.
+\end{sezgi}
+
+\subsection{Neden mikro kodlu bir motor?}
+
+İki uç tasarım vardır. (i) Her katman için ayrı devre (tam açılmış veri akışı): en hızlısıdır ama alanı parametre sayısıyla büyür ve her mimari için yeniden tasarım ister. (ii) Genel amaçlı bir işlemci (ör. RISC-V) üzerinde yazılım: esnektir ama her MAC birkaç komut sürer. Bizim motorumuz (\dosya{rtl/zoo/zoo\_core.sv}) arada durur: dar ama işe özel komutlar, her komut için paralel bir birim, ve modele özgü her şey (program, ağırlıklar, yeniden ölçekleme parametreleri, tablolar, aktivasyon LUT'ları) derleyicinin yazdığı ROM'larda. Aynı RTL, bigram'dan nanochat'e dokuz mimariyi ve karar modellerimizi çalıştırır. Bunu mümkün kılan, bütün mimarilerin aynı küçük işlem kümesine indirgenebilmesidir: tablodan okuma, matris-vektör çarpımı, norm, attention, eleman eleman işlemler. Şekil~\ref{fig:motor} motorun bloklarını gösterir.
+
+\begin{figure}[htbp]\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  unit/.style={accbox, minimum width=22mm, minimum height=9mm, align=center},
+  mem/.style={membox, minimum width=25mm, minimum height=5.8mm, align=center, inner sep=2pt}]
+  \node[unit] (gemv) at (0,0) {GEMV\\$P=8$ MAC şeridi};
+  \node[unit] (norm) at (2.65,0) {NORM\\isqrt + bölme};
+  \node[unit] (att) at (5.3,0) {ATTN\\8 şerit, exp LUT};
+  \node[unit] (misc) at (7.95,0) {EMB, ROPE, MUL,\\KVSTORE, GRUUPD};
+  \node[warmbox, minimum width=32mm, minimum height=8mm, align=center] (ctl) at (3.975,1.9) {denetleyici\\getir / çöz (256 bit)};
+  \node[mem] (prog) at (0,1.9) {\texttt{prog.mem}\\program};
+  \draw[flow] (prog) -- (ctl);
+  \draw[wire] (ctl.south) -- (3.975,1.0);
+  \draw[wire] (0,1.0) -- (7.95,1.0);
+  \foreach \u in {gemv,norm,att,misc} \draw[flow] (\u.north |- 0,1.0) -- (\u.north);
+  \node[lbl, anchor=south west] at (4.05,1.0) {komut alanları};
+  \node[box, minimum width=102mm, minimum height=7mm, align=center] (vrf) at (3.975,-1.75)
+    {vektör tamponları (INT8): A … G, Q, K, Vb, HS \quad·\quad R (INT16 residual) \quad·\quad L (INT16 logit)};
+  \foreach \u in {gemv,norm,att,misc} \draw[flow, <->] (\u.south) -- (\u.south |- vrf.north);
+  \foreach \n/\t/\y in {w/{\texttt{weights.mem}: INT8 ağırlık}/2.2, p/{\texttt{params.mem}: $m_0$, sh, sapma}/1.35,
+                        l/{\texttt{luts.mem}, \texttt{exp.mem}}/0.5, t/{\texttt{tables.mem}: emb, cos/sin}/-0.35,
+                        k/{KV cache: \texttt{kmem}/\texttt{vmem}}/-1.2}
+    \node[mem, minimum width=33mm] (m\n) at (12.7,\y) {\t};
+  \node[container, fit=(mw)(mk), inner sep=4pt] (mems) {};
+  \node[lbl, anchor=south] at (mems.north) {modele özgü bellekler};
+  \draw[flow, <->] (mems.west |- misc.east) -- node[lbl, above, align=center]{her birim\\kendi belleğini} (misc.east);
+\end{tikzpicture}
+\end{adjustbox}
+\captionof{figure}{Şekil: \texttt{zoo\_core} motorunun yapısı. Turuncu: denetim; mavi: işlem birimleri; gri: tamponlar ve modele özgü bellekler (ROM'lar ve KV belleği). \texttt{SPECIALIZE=1} ile modelin kullanmadığı birimler sentezden çıkarılır.}
+\label{fig:motor}
+\end{figure}
+
+\subsection{Komut kümesi (ISA)}
+
+Her komut 256 bitlik bir sözcüktür:
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+\thead{Bit} & \thead{Alan} \\ \midrule
+\texttt{[7:0]} & işlem kodu \\
+\texttt{[11:8]}, \texttt{[15:12]}, \texttt{[19:16]} & hedef, kaynak 0, kaynak 1 tamponu \\
+\texttt{[23:20]} & mod (ör. GEMV çıkış modu) \\
+\texttt{[31:24]} & \texttt{aux} (ör. katman numarası) \\
+\texttt{[47:32]} … \texttt{[95:80]} & \texttt{n0} … \texttt{n3}: boyutlar \\
+\texttt{[127:96]}, \texttt{[159:128]} & \texttt{base0}, \texttt{base1}: ROM taban adresleri \\
+\texttt{[223:160]} & \texttt{k64}: sabitler ($C_{\exp}$, $F$, …) \\
+\texttt{[255:224]} & \texttt{e32}: ATTN için bant genişliği $W$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+İşlem kodları: \texttt{END} 0, \texttt{EMB16} 1, \texttt{EMB8} 2, \texttt{EMBWIN} 3, \texttt{TABLOGIT} 4, \texttt{HRESET} 5, \texttt{NORM} 6, \texttt{GEMV} 7, \texttt{ROPE} 8, \texttt{KVSTORE} 9, \texttt{ATTN} 10, \texttt{MUL} 11, \texttt{GRUUPD} 12, \texttt{COPY} 13, \texttt{REQ} 14, \texttt{BOW} 15, \texttt{SCALE} 17, \texttt{GEMVB} 18. Motor her \texttt{start} darbesinde bir token işler: \texttt{tok\_in} ve \texttt{pos} girişlerini alır, programı \texttt{END}'e kadar yürütür, \texttt{done} verir; logitler ayrı bir okuma kapısından okunur.
+
+\Needspace{14\baselineskip}
+\subsection{LM'imizin programı}
+
+Tablo~\ref{tab:program}, \texttt{lm\_s0}'ın derleyicinin ürettiği programını komut komut verir; son sütun her komutun $t=240$'taki çevrimidir.
+
+\begin{center}\small
+\begin{longtable}{@{}rll>{\raggedright\arraybackslash}p{5.6cm}r@{}}
+\caption{\texttt{lm\_s0} programı (\dosya{mem/decision/lm\_s0/prog.mem}), komut başına çevrim $t=240$ için (bant dolu). \dosya{figs.py:cycle\_model}.}\label{tab:program}\\
+\toprule
+\thead{pc} & \thead{komut} & \thead{veri yolu} & \thead{ayrıntı} & \thead{çevrim} \\ \midrule
+\endfirsthead
+\toprule
+\thead{pc} & \thead{komut} & \thead{veri yolu} & \thead{ayrıntı} & \thead{çevrim} \\ \midrule
+\endhead
+\tabinput{gen/tab_program.tex}
+\bottomrule
+\end{longtable}
+\end{center}
+Bölüm~\ref{sec:tr}'teki denklemler buradan satır satır okunabilir: 0 embedding, 1–14 birinci blok, 15–28 ikinci blok, 29–30 son norm ve çıkış. Residual toplamaların ayrı komut olmadığına (\texttt{radd} modlu GEMV'ler), RMSNorm kazançlarının ve $1/\sqrt{d_k}$'nın görünmediğine (ağırlıklara katlandı), SiLU'nun $W_1$ GEMV'sinin çıkış tablosu olduğuna (\texttt{lut} modu) dikkat edin.
+
+\subsection{GEMV birimi: çıkış-sabit MAC dizisi}
+
+\begin{sezgi}
+$P=8$ şeridin her biri bir çıkışın toplamını tutar; giriş vektörünün her elemanı her çevrimde sekiz şeride birden yayınlanır. Sekiz çıkış bitince sonraki sekize geçilir.
+\end{sezgi}
+
+$n_{\text{in}}$ girişli, $n_{\text{out}}$ çıkışlı bir GEMV $B=\lceil n_{\text{out}}/P\rceil$ blokta yürür. Bir bloğun yeniden ölçeklenmesi bir sonraki bloğun birikimiyle örtüşür (gölge yazmaç bankası). RTL'den türetilen kapalı form (\dosya{sw/zoo/perf\_model.py}):
+\begin{equation}
+c_{\text{GEMV}} = n_{\text{in}} + (B-1)\max(n_{\text{in}},\,P+2) + P + 5\ (+1\ \text{LUT modunda}).
+\end{equation}
+Örnek $W_1$ ($32\to168$): $B=21$, $32+20\cdot32+8+5+1=686$; Tablo~\ref{tab:program} ile aynı. Verimlilik $32\cdot168/686=7{,}84$ MAC/çevrimdir, yani teorik sınır $P=8$'in yüzde 98'i. Kısa satırlarda ($n_{\text{in}}<P+2$) sabit maliyetler baskın olur; bizim boyutlarımızda olmaz.
+
+\subsection{ATTN birimi ve KV cache}\label{sec:fpga-kv}
+
+Her kafa için: banttaki her anahtarla 8 şeritli nokta çarpım (skorlar), en büyüğün bulunması, $2^{-u}$ tablosu ve birikim, tek bir bölme ($R=\lfloor2^{32}/\Sigma\rfloor$, yaklaşık 19 çevrim), 8 şeritli ağırlıklı toplam. Kafa başına maliyet $2\min(t+1,W)+30$ çevrimdir; bant dolunca sabittir. Bandın başlangıcı komuttan gelir: \texttt{att\_j0} $=t-W+1$ (\texttt{e32} alanı $=W$).
+
+K ve V, \texttt{KVSTORE} ile yazılır. Bir sözcük bir KV kafasının 8 baytıdır ve adresi
+\begin{equation}
+\text{adres} = (\text{katman}\cdot T + t)\cdot n_{kv} + \text{kafa},\qquad T=\engineT ,
+\end{equation}
+burada $t$ motora verilen konumdur. LM için her bellek (K ve V) $2\cdot256\cdot2=1024$ sözcük $\times$ 8 bayt $=8$~kB'tır.
+
+\paragraph{Halka tampon ve sürekli akış (Proje II, S4).} Proje I'de bir karar senaryosu $1+5\cdot48=241$ token sürdüğü için $t<T$ hep sağlanıyordu. Sürekli akışta motor iki giriş alır: konum $t=\text{akış konumu}\bmod T$ ve akış $T$'yi bir kez geçince kalıcı olarak 1 olan \texttt{wrap} bayrağı. KV yuvası yine $t$'dir; böylece KV belleği bir halkaya dönüşür ve hiç büyümez. Bandın başlangıcı $j_0=(t-W+1)\bmod T$ olur (\texttt{band\_j0}); \texttt{wrap}${}=0$ ve $t<W$ iken $j_0=0$. Tarama $j_0$'dan başlar ve $T-1$'den $0$'a sararak $t$'ye kadar ilerler (\texttt{ring\_inc}). RoPE tablosu $T=256$ satırlıktır ve $t$ satırını okur; Lemma~\ref{lem:periodic} gereği bu, mutlak konumla aynı skoru verir. Durum sıfırlamaları (\texttt{HRESET}, BoW) yalnız akışın ilk konumunda ($t=0$, \texttt{wrap}${}=0$) yapılır. Mutlak konuma muhtaç işlemler (bantsız ATTN, öğrenilmiş konum embedding'i, BoW) \texttt{wrap}${}=1$ iken simülasyonda assertion ile yasaklanır. Doğrulama (\texttt{make dec-long}, sonuç \dosya{docs/decision/sonuclar/long\_stream.json}): $\streamSteps$ tokenlık bir akışta \texttt{lm\_s0} için RTL (Verilator; Icarus'ta X denetimiyle de), Python \texttt{IntRunner} ve C yorumlayıcı 64 logitin hepsinde bit bit aynıdır. Karar yolu düzeyinde de \texttt{decision\_top}, $\streamTopScen$ sürekli senaryoda (her biri $\streamTopSteps$ adım, $\streamTopTok$ token) iz sözcükleri ve hash'te \dosya{hw\_ref.py} ile aynıdır. Bu koşunun çevrimleri $\streamCycMin$–$\streamCycMax$ (ortalama $\streamCycAvg$) ve çevrim modeliyle birebir aynıdır (\dosya{figs.py:cycle\_model} denetler).
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+  \foreach \i in {0,...,15} {
+    \pgfmathsetmacro{\kvon}{(\i>=5 && \i<=12) ? 1 : 0}
+    \ifdim\kvon pt>0.5pt
+      \fill[accentsoft] (0.62*\i,0) rectangle ++(0.58,0.55);
+    \fi
+    \draw[rule] (0.62*\i,0) rectangle ++(0.58,0.55);
+  }
+  \node[anchor=east] at (-0.1,0.27) {yuva};
+  \node at (0.62*12+0.29,0.27) {$t$};
+  \node at (0.62*5+0.29,0.27) {$j_0$};
+  \draw[accflow] (0.62*13+0.29,-0.35) -- node[lbl,below]{yeni token: yuva $(t+1)\bmod T$} (0.62*13+0.29,0);
+  \draw[flow, warm] (0.62*15+0.58,0.75) to[out=150,in=30] node[lbl,above]{\textcolor{warm}{sarma: $T-1\to0$}} (0,0.75);
+\end{tikzpicture}
+\captionof{figure}{Şekil: halka KV tamponu (Proje II, S4; şematik, $T$ ve $W$ küçültülerek çizildi). Yuva $=t\bmod T$; bant $j_0=(t-W+1)\bmod T$ ile $t$ arasında $j$, $T-1$'den $0$'a sararak sayılır. Lemma~\ref{lem:periodic} gereği RoPE de $t\bmod 256$ ile çalışır, böylece akış sınırsız uzayabilir.}
+\label{fig:halka}
+\end{figure}
+
+\subsection{Çevrim modeli ve ölçüm}
+
+\begin{center}
+\begin{minipage}{0.42\linewidth}\small\centering
+\captionsetup{hypcap=false}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\thead{İşlem} & \thead{Çevrim} & \thead{\%} \\ \midrule
+\tabinput{gen/tab_cycles.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{LM, $t=240$'ta token başına çevrim.}
+\end{minipage}\hfill
+\begin{minipage}{0.55\linewidth}
+Kapalı form model RTL'nin durum makinelerinden türetilmiştir ve Verilator'da ölçülen değerlere \emph{tam olarak} eşittir (\dosya{figs.py:cycle\_model} bunu her derlemede \texttt{assert} ile denetler): LM token başına $\cycTokMin$–$\cycTokMax$, GRU $\cycGruTok$–$\cycGruTokMax$ çevrim. Zamanın \%$\cycGemvPct$'si GEMV'dedir: model küçük olduğu için attention bile toplamın altıda biridir. Bant olmasaydı $t=240$'ta LM $\cycNoBandMax$ çevrim harcardı ve bu sayı akışla birlikte büyürdü; üstelik $T=\engineT$'da durmak zorunda kalırdı (Şekil~\ref{fig:cycles}).
+\end{minipage}
+\end{center}
+
+\begin{figure}[htbp]\centering
+\fig{fig_cycles}
+\captionof{figure}{Şekil: $\streamSteps$ tokenlık akışta token başına çevrim (çevrim modeli; RTL ölçümüyle aynı). Bantlı LM $t=63$'ten sonra sabit ve halka tampon sayesinde $t=\engineT$'dan sonra da aynı; bantsız sürüm doğrusal büyür ve $T$'de durur; GRU baştan sabit.}
+\label{fig:cycles}
+\end{figure}
+
+\paragraph{Karar gecikmesi.} Bir karar dört token (\texttt{V I T MODE}) ve 10 çevrimlik el sıkışmadır: LM için $\cycDecMin$–$\cycDecMax$ çevrim, 25~MHz'de en çok $\msDecMax$~ms; GRU için $\cycDecGru$ çevrim ($\msDecGru$~ms). Guard'ın bekçi süresi 10~ms'dir (\texttt{WDT} $=250\,000$ çevrim); iki model de bunun çok altında. \texttt{ACT} tokenı karardan \emph{sonra} işlenir, gecikmeye girmez.
+
+\subsection{\texorpdfstring{\texttt{decision\_top}}{decision\_top}: kartta tek başına karar}
+
+Şekil~\ref{fig:dectop} kart üstündeki karar yolunu gösterir.
+
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\sffamily\scriptsize]
+  \node[membox, minimum width=21mm, minimum height=9mm, align=center] (rom) at (0,0) {gözlem ROM'u\\64 bit/adım};
+  \node[box, minimum width=24mm, minimum height=9mm, align=center] (tk) at (3.2,0) {\texttt{dec\_tokenizer}\\V, I, T binleri};
+  \node[accbox, minimum width=21mm, minimum height=9mm, align=center] (core) at (6.4,0) {\texttt{zoo\_core}\\4 token};
+  \node[box, minimum width=31mm, minimum height=9mm, align=center] (sel) at (10.2,0) {\texttt{dec\_action\_select}\\maskeli argmax};
+  \node[warmbox, minimum width=21mm, minimum height=9mm, align=center] (gd) at (10.2,-2.0) {\texttt{dec\_guard}\\mod, WDT};
+  \node[goodbox, minimum width=21mm, minimum height=9mm, align=center] (tr) at (13.6,-2.0) {iz + FNV-1a\\hash};
+  \draw[flow] (rom) -- (tk);
+  \draw[flow] (tk) -- (core);
+  \draw[flow] (core) -- node[lbl,above]{4 logit} (sel);
+  \draw[flow] (sel) -- node[lbl,right]{öneri} (gd);
+  \draw[flow] (gd) -- node[lbl,above]{iz sözcüğü} (tr);
+  \draw[flow] (gd.west) -| (core.south);
+  \node[lbl, anchor=east, align=right] at (6.25,-1.3) {uygulanan eylem $\to$ \texttt{ACT} tokenı\\yeni mod $\to$ sonraki \texttt{MODE} tokenı};
+\end{tikzpicture}
+\captionof{figure}{Şekil: \texttt{rtl/decision/decision\_top.sv} veri yolu. Aynı tepe \texttt{POLICY} parametresiyle LM/GRU motoru, kural ya da FSM çalıştırır.}
+\label{fig:dectop}
+\end{figure}
+
+Sıralayıcı her adımda: ROM sözcüğünü okur ve mandallar, motora \texttt{V}, \texttt{I}, \texttt{T}, \texttt{MODE} tokenlarını sırayla verir, dört logiti birer çevrimde okur, öneriyi guard'a verir, guard'ın uyguladığı eylemi \texttt{ACT} tokenı olarak motora verir ve 16 bitlik bir iz sözcüğünü (öneri, uygulanan eylem, gerekçe, mod) hem iz belleğine yazar hem de koşan FNV-1a hash'ine katar. Nexys A7-100T kart tepesi (\dosya{dec\_board\_top.sv}) ana bilgisayar olmadan çalışır: BTNC'ye basınca 24 senaryonun hepsi koşar, her senaryonun hash'i \dosya{hw\_ref.py}'nin önceden hesapladığı değerle karşılaştırılır ve sonuç LED'lerde görünür.
+
+\subsection{Kaynaklar ve doğrulama sonuçları}
+
+Tablo~\ref{tab:yosys} sentez sonuçlarını, Tablo~\ref{tab:pnr} kart öz-testlerinin yerleşim ve netlist simülasyonu sonuçlarını verir.
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\thead{Yapılandırma} & \thead{LUT} & \thead{FF} & \thead{BRAM36} & \thead{DSP} \\ \midrule
+\tabinput{gen/tab_hw_yosys.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Yosys sentezi, xc7a100t (\dosya{model/decision/hw.json}).}
+\label{tab:yosys}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\thead{Kart öz-testi} & \thead{Saat} & \thead{Fmax} & \thead{LUT yuvası} & \thead{FF} & \thead{BRAM} & \thead{Netlist} \\
+ & \thead{(MHz)} & \thead{(MHz)} & \thead{(/126\,800)} & & \thead{36+18/2} & \thead{simülasyonu} \\ \midrule
+\tabinput{gen/tab_hw_pnr.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{nextpnr yerleşimi (25~MHz, zamanlama tutuyor) ve kapı düzeyi netlist simülasyonu (24 senaryonun hash eşleşmesi).}
+\label{tab:pnr}
+\end{table}
+
+\begin{uyari}
+\textbf{Bu sayılar nasıl okunmalı?} (1) Kart öz-testleri \texttt{-nodsp} ile yerleştirildi (Yosys 0.69'un DSP48E1 işaret genişletme hatası nedeniyle); çarpıcılar LUT'a düştüğü için yerleşim LUT sayısı sentez tablosundakinden çok büyüktür. (2) nextpnr'ın \texttt{SLICE\_LUTX} sayısı LUT6 ve LUT5 yuvalarını ayrı sayar: toplam $\lutBelsTotal$, fiziksel LUT6 sayısı ise $63\,400$'dür; $\lutLmBoard/\lutBelsTotal$ oranı doğrudan ``LUT kullanım yüzdesi'' değildir. (3) Fmax açık kaynak aracın tahminidir; üretici aracı (Vivado) zamanlaması, güç raporu ya da kart ölçümü değildir. (4) Netlist simülasyonu gecikmesiz işlevseldir; LM kartı için $\netlistCycLm$ çevrim, yaklaşık $\netlistSimHours$ saat sürdü. (5) Bu tablolar S4 öncesi RTL'ye aittir; halka tampon ve 16 bit GRU durumu eklendikten sonra sentez ve yerleşim yeniden yapılmadı.
+\end{uyari}
+
+\subsection{Proje II: yapılanlar ve planlananlar}
+
+\textbf{Yapılanlar (S4).}
+\begin{itemize}
+  \item \textbf{Halka KV tamponu ve sürekli akış.} Konum $\bmod T$ ve \texttt{wrap} bayrağı; KV yuvası $t\bmod T$; bant taraması mod $T$ (Bölüm~\ref{sec:fpga-kv}). \texttt{decision\_top} konumu aynı biçimde sayar, böylece bir bölüm $T$'den uzun olabilir. Ölçüt (yaklaşık 1000 tokenlık akışta RTL ile Python'un bit bit aynı olması) hem motor düzeyinde hem \texttt{decision\_top} düzeyinde ($\streamTopScen\times\streamTopSteps$ adım) sağlandı.
+  \item \textbf{16 bit GRU durumu.} \texttt{hs16}, Q0.15 (Bölüm~\ref{sec:q-gru}). Uyuşma $\hsAgreeA$ / $\hsAgreeB$ / $\hsAgreeC$; hata büyümesi $\driftHsLo$–$\driftHsHi$ kat ile sürüyor, yani ``yaklaşık 1 kat'' ölçütü tutmadı.
+\end{itemize}
+
+\textbf{Planlananlar} (bu kitapta sonuçları yoktur).
+\begin{itemize}
+  \item \textbf{Yumuşak çekirdek tabanı (S6).} Aynı karar yolu bare-metal RV32IM C olarak PicoRV32 üzerinde (Verilator, açık kaynak vekil ölçüm) ve MicroBlaze V üzerinde (Vivado/Vitis betikleri, önbellek/kesme açık ve kapalı). Soru: özel motor, aynı FPGA'deki bir işlemciye göre karar gecikmesini ve gecikme dağılımını ne kadar iyileştiriyor?
+  \item \textbf{Kart üzerinde kapalı döngü (S7).} Sabit noktalı bir tesis modeli (\texttt{dec\_plant.sv}, Python \texttt{sim\_fx} ile bit-tam) kartta politikayla birlikte koşar: model kendi eylemlerinin sonuçlarını görür.
+  \item \textbf{100~MHz ve enerji (S8).} DSP'li Vivado sentez ve yerleşimi, \texttt{report\_power}, \texttt{xsim} bit-tam koşuları.
+\end{itemize}
+
+\begin{sorular}
+\soru{$W_2$ ($168\to32$) GEMV'sinin çevrim sayısını formülden hesaplayın ve Tablo~\ref{tab:program} ile karşılaştırın.}
+\soru{Bant olmasaydı LM'in token başına çevrimi $t$ ile nasıl büyürdü? Eğim nedir (iki katman, dört kafa)?}
+\soru{Karar gecikmesine neden \texttt{ACT} tokenı girmiyor? Girseydi kaç çevrim eklenirdi?}
+\soru{Halka tamponda $j_0$ hesabı neden ``mod $T$'' gerektirir? Periyodik RoPE olmasaydı halka tampon neden yetmezdi?}
+\soru{Kart yerleşimindeki 28 bin LUT yuvası ile sentezdeki 6,5 bin LUT arasındaki farkın iki nedenini söyleyin.}
+\end{sorular}

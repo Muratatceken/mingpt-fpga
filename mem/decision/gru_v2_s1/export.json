@@ -1,0 +1,71 @@
+{
+ "name": "gru_v2_s1",
+ "run": "model/decision/runs/v2/gru_lr0.001_s1",
+ "random": null,
+ "spec": {
+  "cls": "RNN",
+  "kwargs": {
+   "V": 64,
+   "T": 256,
+   "n_embd": 48,
+   "n_hidden": 82,
+   "cell": "gru"
+  }
+ },
+ "contract_sha256": "0b1ea82508605a72f9dfbb8c3f0e1ad9c8e463e5fa36c26b79e788067af99b6c",
+ "calibration": {
+  "source": "train.npz",
+  "n": 300,
+  "rng": 12345,
+  "indices_sha256": "f2f9fd7f2a0f322f410386874af1c316aabd1338b751168423e995da6dd3cbeb"
+ },
+ "hs16": false,
+ "agreement_val": {
+  "n": 960,
+  "agree": 0.9979166666666667,
+  "float_acc": 0.9854166666666667,
+  "int_acc": 0.9833333333333333,
+  "margin_q05": 0.4679512612581102,
+  "n_disagree": 2,
+  "agree_margin_ge_0p2": 0.9978902953586498,
+  "n_margin_ge_0p2": 948,
+  "disagreements": [
+   {
+    "j": 250,
+    "template": "BAT_SEN",
+    "d": 2,
+    "member": "A",
+    "float_act": 2,
+    "int_act": 3,
+    "float_margin": 0.5174,
+    "float_ok": true,
+    "int_ok": false
+   },
+   {
+    "j": 639,
+    "template": "SEN",
+    "d": 32,
+    "member": "B",
+    "float_act": 2,
+    "int_act": 0,
+    "float_margin": 1.59,
+    "float_ok": true,
+    "int_ok": false
+   }
+  ]
+ },
+ "tv": {
+  "n": 8,
+  "lengths": [
+   240,
+   240,
+   240,
+   240,
+   240,
+   240,
+   240,
+   240
+  ]
+ },
+ "seconds": 72.8
+}

@@ -1,0 +1,8 @@
+
+\begin{gather*}
+x_{\text{int16}} = x\cdot 2^{10} = \begin{bmatrix}1024 & -2048 & 3072 & 512\end{bmatrix} \\[3pt]
+Q = \textstyle\sum x_i^2 + E = 14\,942\,250\ (E = 42),\quad
+\lfloor\sqrt{Q}\rfloor = 3865 \\[3pt]
+\text{çıkış ölçeği } 2^{-5}:\quad y = \operatorname{sat}_8\!\Bigl(\bigl\lfloor x_i\cdot\tfrac{K}{\sqrt Q}\cdot 2^{-31}\bigr\rceil\Bigr) = \begin{bmatrix}17 & -34 & 51 & 8\end{bmatrix} \\[3pt]
+\text{float: } \hat x\cdot 2^{5} = \begin{bmatrix}16{,}95 & -33{,}91 & 50{,}86 & 8{,}48\end{bmatrix} .
+\end{gather*}

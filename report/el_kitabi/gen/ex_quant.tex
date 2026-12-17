@@ -1,0 +1,7 @@
+
+\begin{gather*}
+x = \begin{bmatrix}0{,}31 & -1{,}27 & 0{,}05 & 2{,}54 & -0{,}66\end{bmatrix},\quad s = \frac{\max_i |x_i|}{127} = \frac{2{,}54}{127} = 0{,}0200 \\[3pt]
+q = \operatorname{round}(x/s) = \begin{bmatrix}16 & -64 & 2 & 127 & -33\end{bmatrix} \\[3pt]
+\hat x = s\,q = \begin{bmatrix}0{,}3200 & -1{,}2800 & 0{,}0400 & 2{,}5400 & -0{,}6600\end{bmatrix} \\[3pt]
+\max_i |x_i-\hat x_i| = 0{,}0100 \le s/2 = 0{,}0100 .
+\end{gather*}

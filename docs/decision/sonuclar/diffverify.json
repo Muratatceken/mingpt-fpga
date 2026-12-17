@@ -1,0 +1,257 @@
+{
+ "implementations": {
+  "python": "sw/zoo/quant.py IntRunner",
+  "c": "sw/c/zoo_run.c + sw/c/zoo_step.h",
+  "rtl": "rtl/zoo/zoo_core.sv (Verilator, specialised)"
+ },
+ "models": {
+  "lm_s0": {
+   "classes": {
+    "directed": {
+     "sequences": 7,
+     "tokens": 524,
+     "past_T": 1
+    },
+    "random": {
+     "sequences": 16,
+     "tokens": 2066,
+     "past_T": 2
+    },
+    "trajectory": {
+     "sequences": 32,
+     "tokens": 7712,
+     "past_T": 0
+    },
+    "long": {
+     "sequences": 1,
+     "tokens": 1000,
+     "past_T": 1
+    }
+   },
+   "tokens": 11302,
+   "logits": 723328,
+   "C": {
+    "steps": 11302,
+    "errors": 0,
+    "us_per_token": 33.434
+   },
+   "RTL": {
+    "steps": 11302,
+    "bad_steps": 0,
+    "errors": 0,
+    "avg_cycles": 7665,
+    "min_cycles": 6809,
+    "max_cycles": 7817
+   },
+   "bit_exact": true,
+   "seconds": 98
+  },
+  "lm_s1": {
+   "classes": {
+    "directed": {
+     "sequences": 7,
+     "tokens": 524,
+     "past_T": 1
+    },
+    "random": {
+     "sequences": 16,
+     "tokens": 2066,
+     "past_T": 2
+    },
+    "trajectory": {
+     "sequences": 32,
+     "tokens": 7712,
+     "past_T": 0
+    },
+    "long": {
+     "sequences": 1,
+     "tokens": 1000,
+     "past_T": 1
+    }
+   },
+   "tokens": 11302,
+   "logits": 723328,
+   "C": {
+    "steps": 11302,
+    "errors": 0,
+    "us_per_token": 46.415
+   },
+   "RTL": {
+    "steps": 11302,
+    "bad_steps": 0,
+    "errors": 0,
+    "avg_cycles": 7665,
+    "min_cycles": 6809,
+    "max_cycles": 7817
+   },
+   "bit_exact": true,
+   "seconds": 134
+  },
+  "lm_s2": {
+   "classes": {
+    "directed": {
+     "sequences": 7,
+     "tokens": 524,
+     "past_T": 1
+    },
+    "random": {
+     "sequences": 16,
+     "tokens": 2066,
+     "past_T": 2
+    },
+    "trajectory": {
+     "sequences": 32,
+     "tokens": 7712,
+     "past_T": 0
+    },
+    "long": {
+     "sequences": 1,
+     "tokens": 1000,
+     "past_T": 1
+    }
+   },
+   "tokens": 11302,
+   "logits": 723328,
+   "C": {
+    "steps": 11302,
+    "errors": 0,
+    "us_per_token": 41.441
+   },
+   "RTL": {
+    "steps": 11302,
+    "bad_steps": 0,
+    "errors": 0,
+    "avg_cycles": 7665,
+    "min_cycles": 6809,
+    "max_cycles": 7817
+   },
+   "bit_exact": true,
+   "seconds": 158
+  },
+  "gru_v2_s0": {
+   "classes": {
+    "directed": {
+     "sequences": 7,
+     "tokens": 524,
+     "past_T": 1
+    },
+    "random": {
+     "sequences": 16,
+     "tokens": 2066,
+     "past_T": 2
+    },
+    "trajectory": {
+     "sequences": 32,
+     "tokens": 7712,
+     "past_T": 0
+    },
+    "long": {
+     "sequences": 1,
+     "tokens": 1000,
+     "past_T": 1
+    }
+   },
+   "tokens": 11302,
+   "logits": 723328,
+   "C": {
+    "steps": 11302,
+    "errors": 0,
+    "us_per_token": 55.171
+   },
+   "RTL": {
+    "steps": 11302,
+    "bad_steps": 0,
+    "errors": 0,
+    "avg_cycles": 5239,
+    "min_cycles": 5239,
+    "max_cycles": 5323
+   },
+   "bit_exact": true,
+   "seconds": 158
+  },
+  "gru_v2_s1": {
+   "classes": {
+    "directed": {
+     "sequences": 7,
+     "tokens": 524,
+     "past_T": 1
+    },
+    "random": {
+     "sequences": 16,
+     "tokens": 2066,
+     "past_T": 2
+    },
+    "trajectory": {
+     "sequences": 32,
+     "tokens": 7712,
+     "past_T": 0
+    },
+    "long": {
+     "sequences": 1,
+     "tokens": 1000,
+     "past_T": 1
+    }
+   },
+   "tokens": 11302,
+   "logits": 723328,
+   "C": {
+    "steps": 11302,
+    "errors": 0,
+    "us_per_token": 193.869
+   },
+   "RTL": {
+    "steps": 11302,
+    "bad_steps": 0,
+    "errors": 0,
+    "avg_cycles": 5239,
+    "min_cycles": 5239,
+    "max_cycles": 5323
+   },
+   "bit_exact": true,
+   "seconds": 123
+  },
+  "gru_v2_s2": {
+   "classes": {
+    "directed": {
+     "sequences": 7,
+     "tokens": 524,
+     "past_T": 1
+    },
+    "random": {
+     "sequences": 16,
+     "tokens": 2066,
+     "past_T": 2
+    },
+    "trajectory": {
+     "sequences": 32,
+     "tokens": 7712,
+     "past_T": 0
+    },
+    "long": {
+     "sequences": 1,
+     "tokens": 1000,
+     "past_T": 1
+    }
+   },
+   "tokens": 11302,
+   "logits": 723328,
+   "C": {
+    "steps": 11302,
+    "errors": 0,
+    "us_per_token": 35.631
+   },
+   "RTL": {
+    "steps": 11302,
+    "bad_steps": 0,
+    "errors": 0,
+    "avg_cycles": 5239,
+    "min_cycles": 5239,
+    "max_cycles": 5323
+   },
+   "bit_exact": true,
+   "seconds": 87
+  }
+ },
+ "all_bit_exact": true,
+ "unexplained_mismatches": 0
+}

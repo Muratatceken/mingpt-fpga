@@ -1,0 +1,104 @@
+\section{Attention: geçmişi sıkıştırmak yerine saklayıp sorgulamak}\label{sec:att}
+
+\begin{sezgi}
+Attention, her token için ``ne arıyorum'' (query), ``bende ne var'' (key) ve ``bulunursam ne veririm'' (value) vektörleri üretir; her sorgu, bütün anahtarlarla benzerliğine göre değerlerin ağırlıklı ortalamasını alır. Bu, yumuşak (türevlenebilir) bir sözlük aramasıdır.
+\end{sezgi}
+
+\subsection{Query, key, value ve ölçeklenmiş nokta çarpımı}
+
+Girdi satırları $X\in\R^{n\times C}$ (her satır bir token) olsun. Üç doğrusal izdüşüm:
+\begin{equation}
+Q = XW_Q,\quad K = XW_K,\quad V = XW_V,\qquad W_Q,W_K\in\R^{C\times d_k},\ W_V\in\R^{C\times d_v}.
+\end{equation}
+Ölçeklenmiş nokta çarpımı attention'ı \cite{vaswani2017}:
+\begin{equation}\label{eq:att}
+\operatorname{Attn}(Q,K,V) = \softmax\!\Bigl(\frac{QK^{\top}}{\sqrt{d_k}} + M\Bigr)V,
+\end{equation}
+burada $M$ maske matrisidir: izinli konumlarda $0$, yasak konumlarda $-\infty$ (softmax'tan sonra tam olarak $0$ ağırlık).
+
+\begin{ornek}[: üç token, $d_k=2$, nedensel maske]
+\input{gen/ex_attention}
+Son satır, üçüncü tokenın ağırlıklarının $(\attRowThree)$ olduğunu söylüyor: ilk iki tokenın değerlerini eşit, kendi değerini daha az alıyor. Çıktının her satırı $V$ satırlarının bir dışbükey birleşimidir.
+\end{ornek}
+
+\subsection{\texorpdfstring{Neden $\sqrt{d_k}$'ya bölünür?}{Neden kök d'ye bölünür?}}
+
+\begin{lemma}\label{lem:scale}
+$q,k\in\R^{d}$'nin bileşenleri bağımsız, ortalaması $0$ ve varyansı $1$ ise $\operatorname{Var}(q\cdot k)=d$; dolayısıyla $q\cdot k/\sqrt d$'nin varyansı $1$'dir.
+\end{lemma}
+\begin{proof}
+$q\cdot k=\sum_{i=1}^{d}q_ik_i$. Bağımsızlıktan $\mathbb E[q_ik_i]=\mathbb E[q_i]\mathbb E[k_i]=0$ ve $\operatorname{Var}(q_ik_i)=\mathbb E[q_i^2]\mathbb E[k_i^2]=1$. Terimler bağımsız olduğundan varyanslar toplanır: $d$.
+\end{proof}
+Ölçeklenmezse skorlar $d$ büyüdükçe $\sqrt d$ ile büyür, softmax neredeyse one-hot olur ve Lemma~\ref{lem:cegrad}'deki gibi gradyanı sıfıra yakın düşer (doymuş softmax). Bizim kafa boyumuz $d_k=8$; ölçek $1/\sqrt 8$ derleyicide $W_Q$'nun içine katlanır (\dosya{ir.py:compile\_llama}), donanım bölme yapmaz.
+
+\begin{lemma}[çıktı $V$ satırlarının dışbükey zarfındadır]\label{lem:convex}
+Attention çıktısının her satırı $o_i=\sum_j a_{ij}v_j$, $a_{ij}\ge 0$, $\sum_j a_{ij}=1$; dolayısıyla her bileşen için $\min_j v_{j\ell}\le o_{i\ell}\le\max_j v_{j\ell}$.
+\end{lemma}
+Bu basit gözlem nicemlemede işe yarar: attention çıkışının ölçeği $V$'nin ölçeğiyle aynı alınabilir, taşma olamaz (\dosya{quant.py}: \texttt{sc[dst] = sv}).
+
+\subsection{Nedensel maske ve paralel eğitim}
+
+Dil modeli geleceği görmemelidir: $j>i$ için $M_{ij}=-\infty$. Bu maske sayesinde $n$ konumun hepsinin çıktısı \emph{tek bir} matris çarpımıyla, aynı anda hesaplanır; her konumun kaybı ayrı ayrı doğru kalır. RNN'de $n$ seri adım gereken iş, attention'da bir paralel adımdır. Transformer'ları GPU'da hızlı eğitilebilir kılan budur.
+
+\subsection{Çok kafalı attention ve GQA}
+
+Tek bir attention tek bir ``benzerlik ölçütü'' öğrenir. Çok kafalı (multi-head) attention, $C$ boyutu $h$ kafaya böler ($d_k=C/h$), her kafada (\ref{eq:att})'yi ayrı çalıştırır, sonuçları yan yana koyup $W_O$ ile karıştırır:
+\begin{equation}
+\operatorname{MHA}(X) = \bigl[\operatorname{Attn}(Q^{(1)},K^{(1)},V^{(1)});\dots;\operatorname{Attn}(Q^{(h)},K^{(h)},V^{(h)})\bigr]W_O .
+\end{equation}
+\emph{Grouped-query attention} (GQA) \cite{ainslie2023gqa} anahtar/değer kafalarının sayısını $h_{kv}<h$'ye indirir; $h/h_{kv}$ sorgu kafası aynı K/V kafasını paylaşır. Kazanç, çıkarımda saklanan K/V belleğinin $h/h_{kv}$ kat küçülmesidir.
+
+\begin{proje}
+LM'imizde $C=32$, $h=4$, $d_k=8$, $h_{kv}=2$: kafa 0 ve 1 K/V kafası 0'ı, kafa 2 ve 3 K/V kafası 1'i kullanır (\texttt{kv = h // rep}, \dosya{quant.py:attn\_int}). $W_K, W_V$ bu yüzden $32\times 32$ değil $16\times 32$'dir; KV cache yarıya iner.
+\end{proje}
+
+\subsection{Karmaşıklık: RNN'e karşı attention}
+
+\begin{table}[h]
+\centering\small
+\caption{Bir katman için kaba maliyetler; $n$ dizi uzunluğu, $C$ model boyutu, $W$ bant genişliği.}
+\label{tab:karmasiklik}
+\begin{tabularx}{\linewidth}{@{}lXXX@{}}
+\toprule
+ & \thead{RNN / GRU} & \thead{Tam attention} & \thead{Bantlı attention} \\ \midrule
+Eğitimde seri adım & $n$ & $1$ & $1$ \\
+Eğitim işi & $O(nC^2)$ & $O(n^2C + nC^2)$ & $O(nWC + nC^2)$ \\
+Çıkarımda token başına iş & $O(C^2)$ & $O(tC + C^2)$, $t$ ile büyür & $O(WC + C^2)$, sabit \\
+Çıkarımda bellek (durum) & $O(C)$ & $O(tC)$ KV cache, büyür & $O(WC)$, sabit \\
+İki token arası yol uzunluğu & $O(n)$ & $1$ & $\lceil n/(W-1)\rceil$ katman \\
+$W$'dan eski bilgiye erişim & bulanık, durum üzerinden & tam & \textbf{yok} (katman sayısıyla sınırlı) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\emph{Yol uzunluğu}, bir tokendan diğerine bilginin kaç adımda (dolayısıyla kaç Jacobian çarpımıyla) gittiğidir. RNN'de $k$ adım önceki token $k$ çarpımla bağlanır (Lemma~\ref{lem:vanish}); attention'da tek bir softmax ağırlığıyla doğrudan bağlanır.
+
+\subsection{Alan neden RNN'den attention'a geçti?}
+
+\begin{enumerate}
+\item \textbf{Darboğazın kaldırılması.} Bahdanau vd. \cite{bahdanau2015} makine çevirisinde kodlayıcının bütün cümleyi tek bir vektöre sıkıştırmasının uzun cümlelerde başarıyı düşürdüğünü gözledi; çözücünün her adımda kodlayıcı durumlarına attention ile ``geri bakmasını'' sağladı. Attention ilk olarak RNN'in yanına eklendi.
+\item \textbf{Yinelemenin tümüyle kaldırılması.} Vaswani vd. \cite{vaswani2017} RNN'i hiç kullanmadan yalnız attention ve ileri beslemeli katmanlardan bir mimari (Transformer) kurdu. Eğitim zaman ekseninde paralelleşti, yol uzunluğu sabitlendi; donanım (GPU) ve veri ölçeği büyüdükçe bu iki özellik belirleyici oldu.
+\item \textbf{Ölçeklenme.} Aynı mimari, parametre ve veri büyüdükçe düzenli iyileşti; günümüzün büyük dil modelleri (ör. Llama \cite{touvron2023llama2}) bu blok yapısını kullanır. Bizim LM'imiz llama2.c'nin bloğudur.
+\end{enumerate}
+
+\subsection{FPGA açısından dürüst bir karşı görüş}\label{sec:att-fpga}
+
+GPU'da eğitimi hızlandıran özellik, küçük bir FPGA'de çıkarımda sorun olur. Tablo~\ref{tab:karmasiklik}'nin üçüncü ve dördüncü satırları: tam attention'da token başına iş ve KV belleği \emph{geçmişin uzunluğu kadar} büyür. Uydu gibi sonsuz bir akışta (her adımda 5 token) bellek ve karar süresi sınırsız büyüyemez; oysa GRU'nun token başına işi ve belleği sabittir.
+
+Bizim çözümümüz \textbf{bantlı (kayan pencereli) attention}'dır \cite{beltagy2020longformer}: $i$ konumundaki sorgu yalnız $i-W+1,\dots,i$ anahtarlarını görür ($W=\bandW$). Böylece:
+\begin{itemize}
+\item token başına iş ve bellek sabittir (RNN gibi);
+\item pencere içinde her token doğrudan, tam çözünürlükle erişilebilir (attention gibi);
+\item pencerenin dışı \emph{kesinlikle} görülmez. İki katmanla etkin bağlam $2(W-1)+1=\ctxEff$ tokendır (Lemma~\ref{lem:rf}).
+\end{itemize}
+Bu son madde bir zayıflık değil, ölçülebilir bir özelliktir: Bölüm~\ref{sec:karar}'da belirleyici olayın 32 adım (160 token) önce olduğu çiftlerde LM'in \emph{matematiksel olarak} sıfır alması gerektiğini ve aldığını göreceğiz (negatif kontrol). GRU ise orada bulanık da olsa hatırlayabilir. Projenin araştırma sorularından biri tam olarak budur: sabit bellekli iki yaklaşım, \emph{tam ama sınırlı} bellek (bantlı LM) ile \emph{sınırsız ama bulanık} bellek (GRU), hangi uzaklıklarda nasıl davranır?
+
+\paragraph{KV cache'in boyutu.} Bizim LM'de her token, her katmanda $h_{kv}d_k=16$ baytlık K ve 16 baytlık V üretir: katman başına 32, iki katmanda 64 bayt/token. Bantlı çıkarım için yalnız son $W=64$ token gerekir: $64\times 64=4\,096$ bayt. Motor K/V'yi $T=\engineT$ satırlık bir tabloda tutar; Proje II'de bu tablo bir halka tampona (ring buffer) dönüştü, akış 256 tokenı aştığında en eski satırların üstüne yazılır (Bölüm~\ref{sec:fpga-kv}).
+
+\begin{sorular}
+\soru{Örnekte ikinci token ($i=2$) için attention ağırlıklarını kafadan hesaplayın; $S_{21}$ ve $S_{22}$ değerlerini kullanın.}
+\soru{Lemma~\ref{lem:scale}'teki varsayımlar gerçekte tam sağlanmaz. Ölçek yine de neden işe yarar?}
+\soru{GQA ile $h_{kv}=1$ (multi-query) seçilseydi bizim modelde KV cache token başına kaç bayt olurdu?}
+\soru{Tam attention'da $t$ konumundaki tokenın çıkarım işi neden $t$ ile büyür? Bantlıda neden büyümez?}
+\soru{``Yol uzunluğu 1'' ile ``bilgiye erişim tam'' aynı şey midir? Bantlı attention için ayrı ayrı tartışın.}
+\end{sorular}

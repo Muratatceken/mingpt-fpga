@@ -56,9 +56,13 @@ def _one(j):
 
 
 def drift(name, seq, meta, stride, jobs):
-    rec = json.load(open(os.path.join(ROOT, "model", "decision", f"{name}.json")))
+    # the float model of an export (e.g. gru_s0_h16 -> its run, model/decision/gru_s0)
+    ex = os.path.join(ROOT, "mem", "decision", name, "export.json")
+    run = json.load(open(ex)).get("run") if os.path.exists(ex) else None
+    run = run or os.path.join("model", "decision", name)
+    rec = json.load(open(os.path.join(ROOT, run) + ".json"))
     m = build(rec["spec"])
-    m.load_state_dict(torch.load(os.path.join(ROOT, "model", "decision", f"{name}.pt"), map_location="cpu"))
+    m.load_state_dict(torch.load(os.path.join(ROOT, run) + ".pt", map_location="cpu"))
     m.eval()
     prog = compile_decision(m)
     q = pickle.load(open(os.path.join(ROOT, "build", "decision", f"{name}.qprog.pkl"), "rb"))

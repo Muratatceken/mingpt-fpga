@@ -1,0 +1,192 @@
+\section{Llama tipi Transformer bloğu ve bizim iki değişikliğimiz}\label{sec:tr}
+
+\begin{sezgi}
+Bir Transformer bloğu iki adımdan oluşur: önce tokenlar attention ile birbirinden bilgi toplar, sonra her token kendi vektörünü küçük bir MLP'den geçirir. İki adımın da çıktısı girişe \emph{eklenir} (residual), böylece blok yalnız ``düzeltme'' öğrenir.
+\end{sezgi}
+
+\subsection{Bloğun bütünü}
+
+LM'imiz llama2.c'nin bloğunu kullanır \cite{touvron2023llama2,karpathy_llama2c}. $x^{(\ell)}\in\R^{C}$ bir tokenın $\ell$. katmana giren vektörü olsun (\emph{residual stream}):
+\begin{align*}
+a &= \operatorname{RMSNorm}(x^{(\ell)}), & q &= \operatorname{RoPE}(W_Q a),\quad k = \operatorname{RoPE}(W_K a),\quad v = W_V a,\\
+x' &= x^{(\ell)} + W_O\,\operatorname{GQA}_W(q,k,v), & f &= \operatorname{RMSNorm}(x'),\\
+x^{(\ell+1)} &= x' + W_2\bigl(\SiLU(W_1 f)\odot W_3 f\bigr). &&
+\end{align*}
+Burada $\operatorname{GQA}_W$, bant genişliği $W$ olan grouped-query attention'dır (Bölüm~\ref{sec:att}). Son katmandan sonra bir RMSNorm ve çıkış katmanı gelir; çıkış matrisi embedding tablosunun kendisidir (\emph{tied embeddings}): $z = E\,\operatorname{RMSNorm}(x^{(L)})$. Şekil~\ref{fig:blok} aynı bloğu bizim boyutlarımızla çizer.
+
+\begin{figure}[htbp]\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=3.2mm and 4mm,
+  op/.style={box, minimum width=20mm, minimum height=6mm},
+  add/.style={circle, draw=accent, line width=0.7pt, fill=white, inner sep=0pt, minimum size=4.2mm}]
+  \node[membox, minimum width=20mm] (emb) {embedding $E_{x_t}$};
+  \node[op, right=6mm of emb] (n1) {RMSNorm};
+  \node[accbox, right=of n1, minimum width=22mm, align=center] (qkv) {$W_Q, W_K, W_V$\\+ RoPE ($q,k$)};
+  \node[accbox, right=of qkv, minimum width=24mm, align=center] (att) {bantlı GQA\\4 kafa, 2 KV, $W=64$};
+  \node[op, right=of att] (wo) {$W_O$};
+  \node[add, right=4mm of wo] (p1) {$+$};
+  \node[op, below=9mm of n1] (n2) {RMSNorm};
+  \node[accbox, right=of n2, minimum width=22mm, align=center] (sw) {$\SiLU(W_1f)\odot W_3f$\\$32\to168$};
+  \node[op, right=of sw] (w2) {$W_2$: $168\to32$};
+  \node[add] (p2) at (p1 |- w2) {$+$};
+  \node[warmbox, right=8mm of p2, minimum width=16mm, align=center] (out) {$\times 2$ katman\\son norm, çıkış $E$};
+  \draw[flow] (emb) -- (n1);
+  \draw[flow] (n1) -- (qkv);
+  \draw[flow] (qkv) -- (att);
+  \draw[flow] (att) -- (wo);
+  \draw[flow] (wo) -- (p1);
+  \draw[accflow] ([xshift=3mm]emb.east) -- ++(0,6mm) -| node[lbl, pos=0.25, above]{residual} (p1.north);
+  \draw[flow] (p1.south) -- ++(0,-3mm) -| (n2.north);
+  \draw[flow] (n2) -- (sw);
+  \draw[flow] (sw) -- (w2);
+  \draw[flow] (w2) -- (p2);
+  \draw[accflow] (p1.south) -- (p2.north);
+  \draw[flow] (p2) -- (out);
+\end{tikzpicture}
+\end{adjustbox}
+\captionof{figure}{Şekil: bir Llama bloğu (bizim boyutlarla). Mavi kalın oklar residual yolu; ana hesap bu yola eklenir.}
+\label{fig:blok}
+\end{figure}
+
+\paragraph{Residual yol neden önemli?} $x^{(\ell+1)} = x^{(\ell)} + F_\ell(x^{(\ell)})$ ise
+\[
+\frac{\partial x^{(L)}}{\partial x^{(\ell)}} = \prod_{j=\ell}^{L-1}\Bigl(I + \frac{\partial F_j}{\partial x^{(j)}}\Bigr) = I + \text{(daha yüksek terimler)}.
+\]
+Çarpımın içinde her zaman bir $I$ vardır; gradyanın katmanlar boyunca sönmeyen bir yolu olur \cite{he2016resnet}. Bu, LSTM'deki $\partial c_t/\partial c_{t-1}=\diag(f)$ kısa yolunun derinlik eksenindeki karşılığıdır. Normun bloğun \emph{girişinde} olması (pre-norm) bu kimlik yolunu bozmaz.
+
+\subsection{RMSNorm}
+
+\begin{sezgi}
+RMSNorm vektörü, elemanlarının karelerinin ortalamasının köküne bölerek ``standart büyüklüğe'' getirir, sonra her boyutu öğrenilmiş bir kazançla çarpar.
+\end{sezgi}
+
+\begin{ornek}[: $n=4$]
+\input{gen/ex_rmsnorm}
+\end{ornek}
+
+Tanım \cite{zhang2019rmsnorm}:
+\begin{equation}
+\operatorname{RMSNorm}(x) = \frac{x}{\rms(x)}\odot g,\qquad \rms(x)=\sqrt{\tfrac1n\textstyle\sum_{i=1}^{n}x_i^2+\varepsilon}.
+\end{equation}
+İki özellik ($\varepsilon=0$ için): (i) $\|x/\rms(x)\|_2=\sqrt n$, yani çıktının ölçeği girişten bağımsızdır; (ii) her $\alpha>0$ için $\operatorname{RMSNorm}(\alpha x)=\operatorname{RMSNorm}(x)$. LayerNorm'dan farkı ortalamayı çıkarmamasıdır; bir toplama ve bir bölme azdır ve pratikte aynı işi görür. \emph{Neden gerekli?} Residual yola her blok bir şey ekledikçe $x$'in büyüklüğü değişir; norm, sonraki matris çarpımlarına her zaman aynı ölçekte giriş verir. Bu, nicemlemede de büyük kolaylıktır: NORM'un çıkış ölçeği sabit seçilebilir (Bölüm~\ref{sec:q-norm}).
+
+\begin{proje}
+Kazanç $g$ ayrı bir çarpma olarak yapılmaz: derleyici onu bir sonraki matrisin sütunlarına katlar, $W\diag(g)$ (\dosya{sw/zoo/ir.py:compile\_llama}). Donanımdaki \texttt{NORM} komutu yalnız $x/\rms(x)$'i tamsayı karekökle hesaplar (\texttt{isqrt}).
+\end{proje}
+
+\subsection{RoPE: konumu döndürerek kodlamak}
+
+\begin{sezgi}
+RoPE, query ve key vektörlerinin her boyut çiftini tokenın konumuyla orantılı bir açıyla döndürür; iki vektörün nokta çarpımı yalnız açı \emph{farkına}, yani göreli uzaklığa bağlı kalır.
+\end{sezgi}
+
+Attention'ın kendisi konuma duyarsızdır: tokenların sırası karıştırılsa skorlar aynı kalır. Konum bilgisi bir yerden gelmelidir. RoPE \cite{su2021roformer} bunu parametresiz yapar. $d_k$ boyutlu vektör $d_k/2$ çifte bölünür (bizde \emph{interleaved}: $(x_0,x_1),(x_2,x_3),\dots$); $k$. çift, $m$ konumunda $m\theta_k$ açısıyla döndürülür:
+\begin{equation}
+R_m = \diag\bigl(\rho(m\theta_0),\dots,\rho(m\theta_{d_k/2-1})\bigr),\qquad
+\rho(\alpha)=\begin{bmatrix}\cos\alpha & -\sin\alpha\\ \sin\alpha & \cos\alpha\end{bmatrix}.
+\end{equation}
+
+\begin{lemma}[göreli konum]\label{lem:rope}
+Her $q,k\in\R^{d_k}$ ve $m,n$ için $\langle R_m q,\,R_n k\rangle = \langle q,\,R_{n-m}\,k\rangle$; yani skor yalnız $n-m$'ye bağlıdır.
+\end{lemma}
+\begin{proof}
+$\langle R_mq, R_nk\rangle = q^{\top}R_m^{\top}R_n k$. Her blok bir döndürmedir: $\rho(\alpha)^{\top}=\rho(-\alpha)$ ve $\rho(\alpha)\rho(\beta)=\rho(\alpha+\beta)$ (açı toplama formülleri). Blok-köşegen matrisler blok blok çarpıldığından $R_m^{\top}R_n=\diag(\rho((n-m)\theta_k))_k=R_{n-m}$.
+\end{proof}
+
+\begin{ornek}[: bir frekans çifti, $\theta=\ropeThetaFast$, $q=(1;0{,}5)$, $k=(0{,}8;-0{,}2)$]
+\begin{center}\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+$m$ & $n$ & $m-n$ & $\langle R_m q, R_n k\rangle$ \\ \midrule
+\tabinput{gen/tab_rope.tex}
+\bottomrule
+\end{tabular}
+\end{center}
+İlk üç satırda farklı mutlak konumlar aynı farkı ($2$) ve aynı skoru verir (Lemma~\ref{lem:rope}). Son satırda fark $10=2+8$; bu frekansın periyodu $2\pi/\theta=8$ olduğu için skor yine aynıdır. Tek bir frekans uzaklıkları ancak periyodu modunda ayırt eder; bu yüzden birkaç frekans birlikte kullanılır.
+\end{ornek}
+
+\paragraph{Standart frekanslar ve bizim periyodik seçimimiz.} Orijinal RoPE $\theta_k=10000^{-2k/d_k}$ kullanır; bu açılar $2\pi$'nin rasyonel katı değildir, konum tablosu hiçbir zaman tekrarlamaz ve her mutlak konum için ayrı satır gerekir. Biz frekansları
+\begin{equation}
+\theta_k = \frac{2\pi\,m_k}{P},\qquad P=\ropeP,\quad m=(\ropeM)\ \Rightarrow\ \text{periyotlar } P/m_k = \ropePeriods\ \text{token}
+\end{equation}
+seçtik (\dosya{models\_dec.py:periodic\_rope}).
+
+\begin{lemma}[periyodiklik]\label{lem:periodic}
+$P\theta_k\in2\pi\mathbb Z$ ise $R_{m+P}=R_m$. Dolayısıyla bantlı attention'da ($0\le m-n<W\le P$) konumlar $P$ modunda tutulabilir ve hiçbir skor değişmez.
+\end{lemma}
+\begin{proof}
+$\rho((m+P)\theta_k)=\rho(m\theta_k)\rho(2\pi m_k)=\rho(m\theta_k)$. Lemma~\ref{lem:rope} ile skor $R_{n-m}$'e bağlıdır; $R$ $P$ periyotlu olduğundan $n-m$ yerine $(n-m)\bmod P$ kullanılabilir. Bant içinde $m-n\in\{0,\dots,W-1\}$ ve $W\le P$ olduğundan bu kalanlar birbirinden farklıdır: modüler konum, bant içindeki uzaklıkları karıştırmaz.
+\end{proof}
+
+\begin{figure}[htbp]\centering
+\fig{fig_rope}
+\captionof{figure}{Şekil: solda dört frekansın $\cos(\theta_k r)$ eğrileri (periyotlar \ropePeriods). Sağda rastgele $q,k$ için bant içi skorlar: $m-n=r$ (çizgi) ve $m-n=r+256$ (noktalar) üst üste düşer (Lemma~\ref{lem:periodic}). \dosya{figs.py:fig\_rope}, modelin kendi \texttt{periodic\_rope} tablosuyla.}
+\label{fig:rope}
+\end{figure}
+
+Şekil~\ref{fig:rope} solda dört frekansın periyotlarını, sağda Lemma~\ref{lem:periodic}'nin sonucunu gösterir: $r$ ve $r+256$ uzaklığındaki skorlar üst üste düşer.
+
+\emph{Neden gerekli?} Uydu akışı sınırsızdır; mutlak konum sonsuza kadar büyür. Periyodik RoPE ile konum tablosu $\ropeP\times 4$ boyutunda kalır, bellek adresi 8 bitlik bir sayaçtır ve skorlar Lemma~\ref{lem:periodic} gereği akışın neresinde olunursa olsun aynıdır. Bedeli, $256$'dan uzak göreli uzaklıkların ayırt edilememesidir; bant $W=64$ olduğu için bu bedel hiç ödenmez.
+
+\begin{proje}
+Donanımda \texttt{ROPE} komutu cos/sin tablolarından (Q1.14, her biri $\ropeP$ satır $\times$ 4 frekans) okur ve her çifti dört çarpma ile döndürür. Bu iki tablo, INT16 embedding tablosuyla ($64\times32$) birlikte \texttt{tables.mem}'i oluşturur: $2048+2\cdot1024=\lmTab$ satır. Python'da (\dosya{quant.py:rope\_int}) aynı tamsayı işlem birebir tekrarlanır.
+\end{proje}
+
+\subsection{SwiGLU MLP}
+
+\begin{sezgi}
+SwiGLU, iki ayrı doğrusal izdüşümden birini SiLU'dan geçirip öbürüyle eleman eleman çarpar; birinci kol ikinci kolun ``ne kadar geçeceğini'' belirleyen yumuşak bir kapıdır.
+\end{sezgi}
+
+\begin{equation}
+\operatorname{FFN}(f) = W_2\bigl(\SiLU(W_1 f)\odot W_3 f\bigr),\qquad \SiLU(u)=u\,\sigma(u)\quad\text{\cite{shazeer2020glu}}.
+\end{equation}
+\begin{ornek}[: $C=2$, gizli boyut 3]
+\input{gen/ex_swiglu}
+\end{ornek}
+SiLU'nun negatif girişlerde küçük ama sıfır olmayan değerler vermesi ve çarpımsal kapı, ReLU'lu MLP'ye göre aynı parametreyle daha iyi sonuç verdiği için Llama ailesinde standarttır. Gizli boyut bizde $168$'dir; toplam parametre sayısını GRU ile eşleyecek şekilde seçildi ($\lmParams$'e karşı $\gruParams$).
+
+\subsection{Bantlı attention ve alıcı alan}
+
+\begin{ornek}[: $T=8$, $W=3$]
+\input{gen/ex_masks}
+Sol: tek katmanın maskesi ($M_{ij}=1$ ancak ve ancak $0\le i-j<3$). Sağ: iki katman üst üste konunca hangi tokenın hangisine ulaşabildiği; son satırda $2(W-1)+1=5$ token.
+\end{ornek}
+
+\begin{lemma}[alıcı alan]\label{lem:rf}
+$L$ katmanlı, her katmanda bant genişliği $W$ olan bir modelde $i$ konumundaki çıktı yalnız $i-L(W-1),\dots,i$ konumlarındaki tokenlara bağlıdır; bu kümenin büyüklüğü $L(W-1)+1$'dir. Bizde $L=2$, $W=\bandW$: $\ctxEff$ token.
+\end{lemma}
+\begin{proof}
+Tümevarım. $L=0$: embedding yalnız $x_i$'ye bağlıdır. $\ell$ katmandan sonra $i$ konumu $[i-\ell(W-1), i]$'ye bağlı olsun. $(\ell+1)$. katmanda $i$ konumu, $j\in[i-W+1,i]$ konumlarının $\ell$. katman çıktılarını okur (maske dışındaki ağırlıklar tam olarak 0'dır); bunların her biri $[j-\ell(W-1), j]$'ye bağlıdır. Birleşim $[i-W+1-\ell(W-1),\, i]=[i-(\ell+1)(W-1),\, i]$'dir. Norm, MLP ve residual konumlar arası bilgi taşımaz.
+\end{proof}
+
+\begin{figure}[htbp]\centering
+\fig{fig_masks}
+\captionof{figure}{Şekil: tam nedensel maske, $W=6$ bantlı maske ve iki bantlı katmanın birleşik erişimi ($2\cdot5+1=11$ token). \dosya{figs.py:fig\_masks}.}
+\label{fig:masks}
+\end{figure}
+
+Şekil~\ref{fig:masks} üç maskeyi yan yana koyar; sağdaki, iki bantlı katmanın birleşik erişimidir. Lemma~\ref{lem:rf} bir üst sınırdır, model her yere eşit bakmak zorunda değildir. Ama sınırın \emph{dışı} kesindir: maskelenen ağırlık sıfırdır, gradyan da sıfırdır. Bölüm~\ref{sec:karar}'deki Şekil~\ref{fig:influence} bunu eğitilmiş modelde ölçüyor.
+
+\subsection{Parametre ve işlem sayısı}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+\thead{Parametre} & \thead{Boyut} & \thead{Sayı} \\ \midrule
+\tabinput{gen/tab_params_lm.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{LM parametreleri (\texttt{DecisionLlama}, \dosya{figs.py:param\_tables}, PyTorch sayımıyla doğrulandı).}
+\label{tab:paramslm}
+\end{table}
+
+Tablo~\ref{tab:paramslm} parametreleri tek tek sayar. Token başına çarpma-toplama (MAC) sayısı: her katmanda $W_Q$ $1024$, $W_K,W_V$ $2\times512$, $W_O$ $1024$, $W_1,W_3$ $2\times5376$, $W_2$ $5376$: toplam $\lmMacsLayer$; iki katman ve $64\times32=2048$'lik çıkış katmanıyla $\lmMacs$ MAC/token. Attention'ın skor ve ağırlıklı toplam işi bunun dışındadır ve banttaki token sayısıyla büyür (en çok $2\cdot 4\cdot 64\cdot 8\cdot 2$). GRU'nun MAC sayısı $\gruMacs$'dir; ikisi bilinçli olarak aynı mertebededir. Parametrelerin her biri INT8 olarak bir kez okunur: LM token başına yaklaşık 40~kB ağırlık okur. Küçük modellerde çıkarım \emph{bellek bant genişliğiyle} sınırlıdır; FPGA'de ağırlıkların hepsinin çip üstü BRAM'e sığması bu yüzden belirleyicidir (Bölüm~\ref{sec:fpga}).
+
+\begin{sorular}
+\soru{RMSNorm'un $\operatorname{RMSNorm}(\alpha x)=\operatorname{RMSNorm}(x)$ özelliği $\alpha<0$ için neden bozulur?}
+\soru{Lemma~\ref{lem:rope}'yı $d_k=2$ için açı toplama formülleriyle elle doğrulayın.}
+\soru{Standart RoPE'da $\theta_0=1$ rad'dır. Bu frekansın tablosu neden hiçbir zaman tekrarlamaz?}
+\soru{$W=16$ ve 2 katmanlı bir modelin etkin bağlamı kaç tokendır? Kaç adıma (5 token/adım) karşılık gelir?}
+\soru{Bant genişliği $W=300$ seçilseydi periyodik RoPE ($P=256$) neden yanlış sonuç verirdi?}
+\end{sorular}

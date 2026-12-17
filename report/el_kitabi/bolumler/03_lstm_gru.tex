@@ -1,0 +1,73 @@
+\section{LSTM ve GRU: kapılarla gradyana kısa yol}\label{sec:gru}
+
+\begin{sezgi}
+LSTM ve GRU, durumu her adımda baştan yazmak yerine ``ne kadarını tutayım, ne kadarını yenileyeyim'' diye soran öğrenilmiş kapılar (gates) ekler; kapı ``tut'' dediğinde durum ve gradyanı neredeyse değişmeden geçer.
+\end{sezgi}
+
+\subsection{LSTM}
+
+Hochreiter ve Schmidhuber'in LSTM'i \cite{hochreiter1997} bir \emph{hücre durumu} $c_t$ ekler; unutma kapısı $f$ sonradan eklenmiştir \cite{gers2000}. $u_t=[x_t;h_{t-1}]$ olmak üzere:
+\begin{align}
+f_t &= \sigma(W_f u_t + b_f), & i_t &= \sigma(W_i u_t + b_i), & o_t &= \sigma(W_o u_t + b_o), & g_t &= \tanh(W_g u_t + b_g),\\
+c_t &= f_t \odot c_{t-1} + i_t \odot g_t, & h_t &= o_t \odot \tanh(c_t). &&&&
+\end{align}
+Kritik nokta $c_t$'nin $c_{t-1}$'e \emph{toplamsal} bağlı olmasıdır. Doğrudan yolun Jacobian'ı
+\begin{equation}
+\frac{\partial c_t}{\partial c_{t-1}}\Big|_{\text{doğrudan}} = \diag(f_t)
+\end{equation}
+olur: $W$ ile çarpım ve tanh türevi yoktur. Kapı $f\approx 1$ öğrenirse $k$ adımlık çarpım $\prod \diag(f_i)\approx I$ kalır; Lemma~\ref{lem:vanish}'deki üstel sönme bu yolda oluşmaz. Orijinal makalenin ``constant error carousel'' dediği budur. (Tam Jacobian'da kapıların $h_{t-1}$ üzerinden $c_{t-1}$'e bağlılığından gelen ek terimler de vardır; kısa yol bunların yanında bir ``otoyol'' olarak kalır.)
+
+\subsection{GRU (bizim kullandığımız biçim)}
+
+GRU \cite{cho2014} hücre durumunu ve çıkış kapısını kaldırır, iki kapıyla yetinir. Bizim kodumuz makemore'un \cite{karpathy_makemore} yazımını izler:
+\begin{align}
+r_t &= \sigma\bigl(W_r[x_t;h_{t-1}] + b_r\bigr) && \text{(reset)}\\
+z_t &= \sigma\bigl(W_z[x_t;h_{t-1}] + b_z\bigr) && \text{(update)}\\
+\bar h_t &= \tanh\bigl(W_{\bar h}[x_t;\, r_t\odot h_{t-1}] + b_{\bar h}\bigr) && \text{(aday)}\\
+h_t &= (1-z_t)\odot h_{t-1} + z_t\odot \bar h_t . \label{eq:gruupd}
+\end{align}
+Yazımlar arasında iki fark vardır ve ikisi de karıştırılır. (i) Cho vd. $h_t = z\,h_{t-1} + (1-z)\,\tilde h$ yazar; bizimki $z\leftrightarrow 1-z$ değiş tokuşudur, ifade gücü aynıdır. (ii) PyTorch'un \texttt{nn.GRU}'su reset'i matris çarpımından \emph{sonra} uygular ($r\odot(W_{hn}h+b_{hn})$); bizimki (Cho'nun orijinali) \emph{önce} uygular. Bu yüzden ağırlıkları \texttt{nn.GRU} ile birebir taşınamaz.
+
+\begin{ornek}[: bir GRU adımı, $H=2$]
+\input{gen/ex_gru}
+$z$, durumun adaya doğru yolun ne kadarını gideceğini belirler. İkinci bileşende $z=0{,}411$: durum $-0{,}2$'den aday $-0{,}603$'e doğru yolun yüzde 41'i kadar ilerleyip $-0{,}366$ olur. $z\to0$ olsaydı durum olduğu gibi kalırdı; bu ``tut'' davranışıdır.
+\end{ornek}
+
+\begin{lemma}[GRU'nun kısa yolu]\label{lem:gru}
+$z_t\to 0$ iken $\partial h_t/\partial h_{t-1}\to I$.
+\end{lemma}
+\begin{proof}
+(\ref{eq:gruupd})'nin türevi
+$\frac{\partial h_t}{\partial h_{t-1}} = \diag(1-z_t) + \diag(\bar h_t - h_{t-1})\frac{\partial z_t}{\partial h_{t-1}} + \diag(z_t)\frac{\partial \bar h_t}{\partial h_{t-1}}$.
+$\partial z_t/\partial h_{t-1} = \diag\bigl(z_t(1-z_t)\bigr)W_z^{(h)}$ olduğundan ikinci terim $z_t$ ile, üçüncü terim de doğrudan $z_t$ ile sıfıra gider; geriye $\diag(1-z_t)\to I$ kalır.
+\end{proof}
+Yani GRU, Lemma~\ref{lem:vanish}'deki $\gamma\|W\|$ çarpanını atlayan bir yol öğrenebilir: bilgiyi korumak istediği bileşenlerde $z$'yi küçük tutar.
+
+\subsection{Kapılar neyi çözmez?}
+
+\begin{itemize}
+\item \textbf{Hâlâ seri.} $h_t$ yine $h_{t-1}$'i bekler; eğitim zaman ekseninde paralelleşmez.
+\item \textbf{Hâlâ tek darboğaz.} Geçmiş $H$ sayıya sığmak zorunda. 25 adım önceki bir olayın \emph{tam değerini} hatırlamak için modelin onu 25 adım boyunca durumda taşımaya karar vermiş olması gerekir.
+\item \textbf{Bellek bulanık.} Lemma~\ref{lem:gru} bir imkân, garanti değil. Bölüm~\ref{sec:karar}'deki Şekil~\ref{fig:influence}, eğitilmiş GRU'muzda karar logitinin geçmiş tokenlara duyarlılığını ölçüyor: son birkaç tokenda ortalama $\gruInflNear$ olan gradyan normu, 127 tokendan eski konumlarda ortalama $\gruInflFar$'e iniyor; küçük ama sıfır değil.
+\item \textbf{Sayısal hata da taşınır.} Kısa yol gradyanı koruduğu gibi nicemleme hatasını da korur: INT8 durumdaki küçük hata adımdan adıma aktarılır (Bölüm~\ref{sec:q-drift}).
+\end{itemize}
+
+\begin{proje}
+\texttt{RNN(V=64, n\_embd=48, n\_hidden=82, cell="gru")} (\dosya{sw/decision/models\_dec.py:SPECS["gru"]}), parametre sayısı LM ile eşlenmiştir:
+\begin{center}\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+\thead{Parametre} & \thead{Boyut} & \thead{Sayı} \\ \midrule
+\tabinput{gen/tab_params_gru.tex}
+\bottomrule
+\end{tabular}
+\end{center}
+Derleyici GRU'yu şu komut dizisine çevirir (\dosya{sw/zoo/ir.py:compile\_rnn}): \texttt{HRESET} → \texttt{EMB8} → \texttt{GEMV r} (sigmoid tablosu) → \texttt{GEMV z} (sigmoid) → \texttt{MUL} $r\odot h$ → \texttt{GEMV $\bar h$} (tanh) → \texttt{GRUUPD} → \texttt{GEMV head}. (\ref{eq:gruupd}), \texttt{GRUUPD} komutunda tamsayı olarak $h \leftarrow \sat_8\bigl(h + \lfloor (z(\bar h-h)+64)/128\rfloor\bigr)$ biçiminde hesaplanır (Bölüm~\ref{sec:q-gru}); RTL karşılığı \dosya{rtl/zoo/zoo\_core.sv}'deki \texttt{gnew} ifadesidir.
+\end{proje}
+
+\begin{sorular}
+\soru{LSTM'de $\partial c_t/\partial c_{t-1}$'in doğrudan teriminde neden $W$ yoktur? Bu, Lemma~\ref{lem:vanish}'deki sınırı neden etkisiz kılar?}
+\soru{Bizim GRU'da $z_t=1$ olursa ne olur? $z_t=0$ olursa?}
+\soru{PyTorch \texttt{nn.GRU} ile eğitilmiş bir modeli bizim \texttt{compile\_rnn}'e vermek neden yanlış sonuç verir?}
+\soru{GRU'nun parametre sayısında en büyük pay hangi bileşende? Neden?}
+\end{sorular}

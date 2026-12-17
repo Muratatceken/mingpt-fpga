@@ -30,6 +30,14 @@
 //         normalised integer square root, one division per segment
 //   ATTN  P-lane dot products, exp LUT, P-lane weighted sum, one division per head
 //   misc  embeddings, RoPE, KV store, MUL, GRU update, COPY, REQ, BoW
+// Positions
+//   pos = stream position mod T, wrap = the stream has passed T positions.  Banded attention (e32 = window)
+//   keeps the KV cache as a ring of T rows and reads rows pos-window+1 .. pos mod T; RoPE reads table row pos
+//   (periodic, T rows); state resets (HRESET, BoW) happen only at the first position (pos = 0, wrap = 0).
+//   Unbanded attention, learned position embeddings and BoW need wrap = 0 (asserted in simulation).
+// GRU state
+//   HRESET / GRUUPD with mode[0] = 1: the recurrent state is kept in 16 bits (hs16, Q0.15) and the INT8 copy
+//   in vrf[HS] that the GEMVs read is its rounded view (sw/zoo/quant.py:enable_hs16).
 // ---------------------------------------------------------------------------
 `timescale 1ns / 1ps
 
@@ -46,6 +54,7 @@ module zoo_core
   input  logic               start,      // run one decode step
   input  logic [TOK_W-1:0]   tok_in,
   input  logic [POS_W-1:0]   pos,
+  input  logic               wrap,       // the stream has passed T positions (pos = position mod T)
   output logic               busy,
   output logic               done,       // one-cycle pulse, logits valid
   input  logic [LA_W-1:0]    l_addr,     // logit read port
@@ -121,6 +130,9 @@ module zoo_core
   logic [255:0]     prog_dout;
   logic [TOK_W-1:0] tok;
   logic [POS_W-1:0] t;
+  logic             wr;                  // wrap, latched with pos
+  logic             first;               // first position of the stream: state resets
+  assign first = (t == '0) && !wr;
   logic [3:0]       ph;
   logic [15:0]      i, j, c, h, sb, seg, kvh, rc, wb_cnt;
   logic             sub, iss_done;
@@ -210,6 +222,13 @@ module zoo_core
   // token history
   logic [TOK_W-1:0] hist [T];
   always_ff @(posedge clk) if (st == S_IDLE && start) hist[pos] <= tok_in;
+
+  // 16-bit GRU state (hs16 mode)
+  logic signed [15:0] hs16 [VW*P];
+  logic               hs_we;
+  logic [15:0]        hs_wa;
+  logic signed [15:0] hs_wd;
+  always_ff @(posedge clk) if (hs_we) hs16[hs_wa] <= hs_wd;
 
   // ROMs
   logic [WA_W-1:0]  w_a;   logic [8*P-1:0]   w_d;
@@ -384,10 +403,18 @@ module zoo_core
   // ---- ATTN ----
   // banded attention (e32 = win > 0): key rows t-win+1 .. t only; win = 0 keeps the full causal range
   logic [15:0]        att_j0, dec_j0;
+  function automatic logic [15:0] band_j0(input logic [31:0] win, input logic [POS_W-1:0] tt, input logic w);
+    logic [31:0] v;
+    v = 32'(tt) + 32'(T) + 32'd1 - win;                  // in [1, 2T-1] for 1 <= win <= T
+    if (win == 32'd0 || (!w && 32'(tt) < win)) return 16'd0;
+    return 16'((v >= 32'(T)) ? v - 32'(T) : v);           // (tt - win + 1) mod T
+  endfunction
+  function automatic logic [15:0] ring_inc(input logic [15:0] x);
+    return (x == 16'(T - 1)) ? 16'd0 : x + 16'd1;
+  endfunction
   always_comb begin
-    att_j0 = (f_e != 32'd0 && 32'(t) >= f_e) ? 16'(32'(t) - f_e + 32'd1) : 16'd0;
-    dec_j0 = (prog_dout[255:224] != 32'd0 && 32'(t) >= prog_dout[255:224])
-             ? 16'(32'(t) - prog_dout[255:224] + 32'd1) : 16'd0;
+    att_j0 = band_j0(f_e, t, wr);
+    dec_j0 = band_j0(prog_dout[255:224], t, wr);
   end
   logic signed [23:0] sc;
   logic [8*DH-1:0]    qh;
@@ -437,7 +464,8 @@ module zoo_core
   end
 
   // ---- misc elementwise ----
-  logic signed [31:0] gz, ghb, ghs, gnew;
+  logic signed [31:0] gz, ghb, ghs, gnew, g16, g16v, hcur;
+  logic signed [15:0] g16s;
   logic signed [31:0] bw_s;
   logic signed [63:0] bw_avg;
   logic [15:0]        win_row;
@@ -446,9 +474,15 @@ module zoo_core
     ghb    = 32'(lane(vb_d, i));
     ghs    = 32'(lane(vc_d, i));
     gnew   = ghs + ((gz * (ghb - ghs) + 32'sd64) >>> 7);
-    bw_s   = ((t == '0) ? 32'sd0 : smem[RA_W'(i)]) + 32'(r_rd);
+    // explicit sign extension (see the sv2v note at att_y)
+    hcur   = {{16{hs16[i][15]}}, hs16[i]};
+    g16    = hcur + ((gz * ((ghb <<< 8) - hcur) + 32'sd64) >>> 7);
+    g16s   = sat16(64'(g16));
+    g16v   = ($signed({{16{g16s[15]}}, g16s}) + 32'sd128) >>> 8;     // concatenations are unsigned
+    bw_s   = (first ? 32'sd0 : smem[RA_W'(i)]) + 32'(r_rd);
     bw_avg = (64'(bw_s) * 64'(rcp) + 64'sd524288) >>> 20;
-    win_row = (16'(t) >= j) ? 16'(hist[POS_W'(16'(t) - j)]) : f_n2;
+    win_row = (16'(t) >= j) ? 16'(hist[POS_W'(16'(t) - j)])
+            : wr ? 16'(hist[POS_W'(32'(t) + 32'(T) - 32'(j))]) : f_n2;
   end
 
   // ---- stream ops ----
@@ -475,6 +509,7 @@ module zoo_core
     kv_ra = '0; kv_we = 1'b0; kv_wa = '0; kv_kd = '0; kv_vd = '0;
     sb_we = 1'b0; sb_wa = '0; sb_wd = '0;
     sm_we = 1'b0; sm_wd = '0;
+    hs_we = 1'b0; hs_wa = '0; hs_wd = '0;
     rq_in_v = 1'b0; rq_in_idx = '0; rq_acc = '0; rq_bias = '0; rq_m0 = '0; rq_sh = '0; rq_o16 = 1'b0;
     isq_start = 1'b0; isq_num = '0;
     divn_start = 1'b0; divn_num = '0; divn_den = '0;
@@ -501,6 +536,9 @@ module zoo_core
               end
               default: begin
                 vw_a = vaddr(f_dst, d_idx); vw_be = P'(1) << d_idx[LP-1:0]; vw_d = {P{t_dx[7:0]}};
+                if (f_op == OP_HRESET && f_mode[0]) begin
+                  hs_we = 1'b1; hs_wa = d_idx; hs_wd = {t_dx[7:0], 8'd0};       // table value * 256
+                end
               end
             endcase
           end
@@ -617,7 +655,9 @@ module zoo_core
         OP_GRUUPD: if (EN[12]) begin
           va_a = vaddr(f_src0, i);
           vb_a = vaddr(f_src1, i);
-          vw_a = vaddr(B_HS, i); vw_be = P'(1) << i[LP-1:0]; vw_d = {P{sat8(64'(gnew))}};
+          vw_a = vaddr(B_HS, i); vw_be = P'(1) << i[LP-1:0];
+          vw_d = f_mode[0] ? {P{sat8(64'(g16v))}} : {P{sat8(64'(gnew))}};
+          if (f_mode[0]) begin hs_we = 1'b1; hs_wa = i; hs_wd = g16s; end
         end
         OP_BOW: if (EN[15]) begin                      // 1/(t+1) in 2^-20 units: two 16-bit table words
           t_a  = TA_W'(f_b0 + 2 * 32'(t) + ((ph == 4'd1) ? 32'd1 : 32'd0));
@@ -647,6 +687,9 @@ module zoo_core
   always @(posedge clk) if (rst_n) begin
     if (st == S_IDLE && start)
       assert (int'(pos) < T) else $error("position %0d outside the context T=%0d", pos, T);
+    if (st == S_EXEC && wr)
+      assert (!(f_op == OP_ATTN && f_e == 32'd0) && !(f_op == OP_EMB16 && f_mode[0]) && f_op != OP_BOW)
+        else $error("op %0d needs absolute positions < T but the stream has wrapped", f_op);
     if (|vw_be) assert (int'(vw_a) < NBUF * VW) else $error("vector write address %0d out of range", vw_a);
     if (r_we)   assert (int'(r_wa) < C)         else $error("residual write address %0d out of range", r_wa);
     if (l_we)   assert (int'(l_wa) < V)         else $error("logit write address %0d out of range", l_wa);
@@ -682,6 +725,7 @@ module zoo_core
         S_IDLE: if (start) begin
           tok  <= tok_in;
           t    <= pos;
+          wr   <= wrap;
           pc   <= '0;
           busy <= 1'b1;
           st   <= S_FETCH;
@@ -703,7 +747,7 @@ module zoo_core
           rq_act   <= 1'b0;
           if (prog_dout[7:0] == OP_END)
             st <= S_DONE;
-          else if (prog_dout[7:0] == OP_HRESET && t != '0) begin   // state persists after t = 0
+          else if (prog_dout[7:0] == OP_HRESET && !first) begin   // state persists after the first position
             pc <= pc + 1'b1;
             st <= S_FETCH;
           end else
@@ -843,7 +887,7 @@ module zoo_core
                   s1_v <= 1'b1;
                   s1_j <= j;
                   if (j == 16'(t)) begin j <= att_j0; ph <= 4'd1; end
-                  else j <= j + 1'b1;
+                  else j <= ring_inc(j);
                 end
                 4'd1: begin                                        // last score lands
                   for (int d = 0; d < DH; d++) att_a[d] <= '0;
@@ -854,7 +898,7 @@ module zoo_core
                   e1_v <= 1'b1;
                   e1_e <= e_val;
                   if (j == 16'(t)) begin j <= '0; ph <= 4'd3; end
-                  else j <= j + 1'b1;
+                  else j <= ring_inc(j);
                 end
                 4'd3: ph <= 4'd4;                                  // last accumulate lands
                 4'd4: ph <= 4'd5;                                  // divider started

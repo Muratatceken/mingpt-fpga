@@ -1,0 +1,8 @@
+
+\begin{gather*}
+W_{xh} = \begin{bmatrix}0{,}5 & -0{,}3 \\ 0{,}8 & 0{,}2\end{bmatrix},\quad W_{hh} = \begin{bmatrix}0{,}9 & -0{,}4 \\ 0{,}3 & 0{,}7\end{bmatrix},\quad b = \begin{bmatrix}0{,}0 \\ 0{,}1\end{bmatrix},\quad h_0 = 0 \\[3pt]
+x_1 = \begin{bmatrix}1 \\ 0\end{bmatrix}:\ \ h_1 = \tanh\bigl(W_{xh}x_1 + W_{hh}h_0 + b\bigr) = \tanh \begin{bmatrix}0{,}50 \\ 0{,}90\end{bmatrix} = \begin{bmatrix}0{,}462 \\ 0{,}716\end{bmatrix} \\[3pt]
+x_2 = \begin{bmatrix}0 \\ 1\end{bmatrix}:\ \ h_2 = \tanh\bigl(W_{xh}x_2 + W_{hh}h_1 + b\bigr) = \tanh \begin{bmatrix}-0{,}171 \\ 0{,}940\end{bmatrix} = \begin{bmatrix}-0{,}169 \\ 0{,}735\end{bmatrix} \\[3pt]
+\frac{\partial h_2}{\partial h_1} = \operatorname{diag}(1-h_2^2)\,W_{hh} = \begin{bmatrix}0{,}874 & -0{,}389 \\ 0{,}138 & 0{,}322\end{bmatrix},\qquad
+\bigl\|\tfrac{\partial h_2}{\partial h_1}\bigr\|_2 = 0{,}957 .
+\end{gather*}

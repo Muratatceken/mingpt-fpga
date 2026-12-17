@@ -1,0 +1,7 @@
+
+\begin{gather*}
+h = \begin{bmatrix}50 & -90 & 120\end{bmatrix},\ z = \begin{bmatrix}64 & 10 & 127\end{bmatrix},\ \bar h = \begin{bmatrix}-100 & 30 & 127\end{bmatrix}\ \ (\text{Q0.7: }1 \equiv 128) \\[3pt]
+h' = \operatorname{sat}_8\!\Bigl(h + \bigl\lfloor\tfrac{z(\bar h-h)+64}{128}\bigr\rfloor\Bigr) = \begin{bmatrix}-25 & -81 & 127\end{bmatrix} \\[3pt]
+h'/128 = \begin{bmatrix}-0{,}1953 & -0{,}6328 & 0{,}9922\end{bmatrix} \\[3pt]
+\text{float: } (1-z)h+z\bar h = \begin{bmatrix}-0{,}1953 & -0{,}6299 & 0{,}9918\end{bmatrix}
+\end{gather*}

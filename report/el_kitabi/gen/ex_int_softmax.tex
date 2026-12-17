@@ -1,0 +1,13 @@
+
+\begin{gather*}
+q = \begin{bmatrix}40 & -20\end{bmatrix},\quad K = \begin{bmatrix}30 & 10 \\ -10 & 50 \\ 60 & -5\end{bmatrix},\quad V = \begin{bmatrix}20 & -40 \\ 100 & 0 \\ -30 & 70\end{bmatrix},\quad s_q = s_k = 0{,}05 \\[3pt]
+\text{tamsayı skorlar } \sigma = Kq = \begin{bmatrix}1000 & -1400 & 2500\end{bmatrix},\qquad \max = 2500 \\[3pt]
+(C_{\exp}, F) = \texttt{qmul}\bigl(s_q s_k \log_2 e\bigr) = (60511, 24) \\[3pt]
+u = (\max-\sigma)\,C_{\exp} = \begin{bmatrix}90766500 & 235992900 & 0\end{bmatrix} \\[3pt]
+n = u \gg F = \begin{bmatrix}5 & 14 & 0\end{bmatrix},\qquad
+k = (u \gg (F-8))\,\&\,255 = \begin{bmatrix}104 & 16 & 0\end{bmatrix} \\[3pt]
+e = \texttt{EXP\_LUT}[k] \gg n = \begin{bmatrix}772 & 1 & 32768\end{bmatrix}\ \ (2^{15} = 1{,}0) \\[3pt]
+\textstyle\sum e = 33541,\qquad R = \lfloor 2^{32}/\sum e\rfloor = 128051 \\[3pt]
+y = \operatorname{sat}_8\!\Bigl(\bigl\lfloor \tfrac{(eV)\,R + 2^{31}}{2^{32}}\bigr\rfloor\Bigr) = \begin{bmatrix}-29 & 67\end{bmatrix} \\[3pt]
+\text{float: } w = \begin{bmatrix}0{,}0230 & 0{,}0001 & 0{,}9770\end{bmatrix},\ \ wV = \begin{bmatrix}-28{,}84 & 67{,}47\end{bmatrix} .
+\end{gather*}

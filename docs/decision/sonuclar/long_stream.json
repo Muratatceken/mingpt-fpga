@@ -1,0 +1,45 @@
+{
+ "models": {
+  "lm_s0": {
+   "tokens": 1000,
+   "C": {
+    "steps": 1000,
+    "errors": 0,
+    "us_per_token": 30
+   },
+   "RTL": {
+    "steps": 1000,
+    "bad_steps": 0,
+    "errors": 0,
+    "avg_cycles": 7784,
+    "min_cycles": 6809,
+    "max_cycles": 7817
+   },
+   "TOP": {
+    "policy": 0,
+    "scenarios": 8,
+    "steps": 1600,
+    "errors": 0,
+    "min": 27406,
+    "max": 31278
+   }
+  },
+  "gru_s0_h16": {
+   "tokens": 1000,
+   "C": {
+    "steps": 1000,
+    "errors": 0,
+    "us_per_token": 18
+   },
+   "RTL": {
+    "steps": 1000,
+    "bad_steps": 0,
+    "errors": 0,
+    "avg_cycles": 5239,
+    "min_cycles": 5239,
+    "max_cycles": 5323
+   }
+  }
+ },
+ "all_bit_exact": true
+}

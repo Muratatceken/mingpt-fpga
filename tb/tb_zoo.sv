@@ -32,6 +32,7 @@ module tb_zoo;
   logic                start = 1'b0;
   logic [TOK_W-1:0]    tok_in = '0;
   logic [POS_W-1:0]    pos = '0;
+  logic                wrap = 1'b0;   // streams longer than T: pos = position mod T, wrap after the first T
   logic                busy, done;
   logic [LA_W-1:0]     l_addr = '0;
   logic signed [15:0]  l_data;
@@ -122,7 +123,8 @@ module tb_zoo;
     @(posedge clk);
     start  <= 1'b1;
     tok_in <= TOK_W'(tk);
-    pos    <= POS_W'(tt);
+    pos    <= POS_W'(tt % T);
+    wrap   <= (tt >= T);
     t0 = cyc;
     @(posedge clk);
     start <= 1'b0;

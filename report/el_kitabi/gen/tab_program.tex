@@ -1,0 +1,32 @@
+0 & \texttt{EMB16} & \texttt{}$\to$\texttt{R} & tablo satırı, 32 & $34$ \\
+1 & \texttt{NORM} & \texttt{R}$\to$\texttt{A} & RMS, n=32 & $137$ \\
+2 & \texttt{GEMV} & \texttt{A}$\to$\texttt{Q} & 32$\to$32, mod o8 & $141$ \\
+3 & \texttt{GEMV} & \texttt{A}$\to$\texttt{K} & 32$\to$16, mod o8 & $77$ \\
+4 & \texttt{GEMV} & \texttt{A}$\to$\texttt{Vb} & 32$\to$16, mod o8 & $77$ \\
+5 & \texttt{ROPE} & \texttt{Q} & 4 kafa $\times$ 8 & $56$ \\
+6 & \texttt{ROPE} & \texttt{K} & 2 kafa $\times$ 8 & $28$ \\
+7 & \texttt{KVSTORE} & \texttt{K,Vb}$\to$\texttt{KV} & katman 0, 16 bayt & $2$ \\
+8 & \texttt{ATTN} & \texttt{Q}$\to$\texttt{B} & katman 0, 4 kafa/2 kv, bant 64 & $632$ \\
+9 & \texttt{GEMV} & \texttt{B}$\to$\texttt{R+=} & 32$\to$32, mod radd & $141$ \\
+10 & \texttt{NORM} & \texttt{R}$\to$\texttt{A} & RMS, n=32 & $137$ \\
+11 & \texttt{GEMV} & \texttt{A}$\to$\texttt{F} & 32$\to$168, mod lut & $686$ \\
+12 & \texttt{GEMV} & \texttt{A}$\to$\texttt{G} & 32$\to$168, mod o8 & $685$ \\
+13 & \texttt{MUL} & \texttt{F}$\odot$\texttt{G}$\to$\texttt{F} & 168 eleman & $171$ \\
+14 & \texttt{GEMV} & \texttt{F}$\to$\texttt{R+=} & 168$\to$32, mod radd & $685$ \\
+15 & \texttt{NORM} & \texttt{R}$\to$\texttt{A} & RMS, n=32 & $137$ \\
+16 & \texttt{GEMV} & \texttt{A}$\to$\texttt{Q} & 32$\to$32, mod o8 & $141$ \\
+17 & \texttt{GEMV} & \texttt{A}$\to$\texttt{K} & 32$\to$16, mod o8 & $77$ \\
+18 & \texttt{GEMV} & \texttt{A}$\to$\texttt{Vb} & 32$\to$16, mod o8 & $77$ \\
+19 & \texttt{ROPE} & \texttt{Q} & 4 kafa $\times$ 8 & $56$ \\
+20 & \texttt{ROPE} & \texttt{K} & 2 kafa $\times$ 8 & $28$ \\
+21 & \texttt{KVSTORE} & \texttt{K,Vb}$\to$\texttt{KV} & katman 1, 16 bayt & $2$ \\
+22 & \texttt{ATTN} & \texttt{Q}$\to$\texttt{B} & katman 1, 4 kafa/2 kv, bant 64 & $632$ \\
+23 & \texttt{GEMV} & \texttt{B}$\to$\texttt{R+=} & 32$\to$32, mod radd & $141$ \\
+24 & \texttt{NORM} & \texttt{R}$\to$\texttt{A} & RMS, n=32 & $137$ \\
+25 & \texttt{GEMV} & \texttt{A}$\to$\texttt{F} & 32$\to$168, mod lut & $686$ \\
+26 & \texttt{GEMV} & \texttt{A}$\to$\texttt{G} & 32$\to$168, mod o8 & $685$ \\
+27 & \texttt{MUL} & \texttt{F}$\odot$\texttt{G}$\to$\texttt{F} & 168 eleman & $171$ \\
+28 & \texttt{GEMV} & \texttt{F}$\to$\texttt{R+=} & 168$\to$32, mod radd & $685$ \\
+29 & \texttt{NORM} & \texttt{R}$\to$\texttt{A} & RMS, n=32 & $137$ \\
+30 & \texttt{GEMV} & \texttt{A}$\to$\texttt{L} & 32$\to$64, mod logit & $269$ \\
+31 & \texttt{END} & & & \\

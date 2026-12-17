@@ -278,6 +278,7 @@ class IntRunner:
 
     def reset(self):
         self.K, self.Vc, self.HS, self.S, self.hist = {}, {}, None, None, []
+        self.HS16 = None                   # 16-bit recurrent state (GRUUPD/HRESET with hs16, Q0.15)
 
     def step(self, tok, t):
         q = self.q
@@ -292,6 +293,8 @@ class IntRunner:
             if op == "HRESET":
                 if t == 0:
                     self.HS = q.tab[o["table"]].copy()
+                    if o.get("hs16"):
+                        self.HS16 = self.HS * 256
                 buf["HS"] = self.HS
             elif op == "EMB16":
                 x = q.tab[o["tok"]][tok].copy()
@@ -338,7 +341,11 @@ class IntRunner:
                 buf[o["dst"]] = requant(buf[o["a"]] * buf[o["b"]], o["m0"], o["sh"], 8)
             elif op == "GRUUPD":
                 z, hb = buf[o["z"]], buf[o["hb"]]
-                self.HS = sat(self.HS + ((z * (hb - self.HS) + 64) >> 7), 8)
+                if o.get("hs16"):                  # state in Q0.15, the GEMVs read its rounded INT8 view
+                    self.HS16 = sat(self.HS16 + ((z * (hb * 256 - self.HS16) + 64) >> 7), 16)
+                    self.HS = sat((self.HS16 + 128) >> 8, 8)
+                else:
+                    self.HS = sat(self.HS + ((z * (hb - self.HS) + 64) >> 7), 8)
                 buf["HS"] = self.HS
             elif op == "COPY":
                 buf[o["dst"]] = buf[o["src"]].copy()
@@ -357,6 +364,20 @@ class IntRunner:
             elif op == "SCALE":
                 buf[o["dst"]] = requant(buf[o["src"]] * q.tab[o["table"]], o["m0"], o["sh"], 8)
         return buf["L"]
+
+
+def enable_hs16(q):
+    """GRU with a 16-bit recurrent state (Q0.15): the update is accumulated in 16 bits and only the copy the
+    GEMVs read is rounded to INT8, so the state quantisation error is no longer fed back step after step.
+    Weights, scales and the program are unchanged; HRESET / GRUUPD get mode bit 0 in the engine image."""
+    n = 0
+    for o in q.ops:
+        if o["op"] in ("HRESET", "GRUUPD"):
+            o["hs16"] = True
+            n += 1
+    assert n == 2, "hs16 needs exactly one HRESET and one GRUUPD (a GRU program)"
+    q.hs16 = True
+    return q
 
 
 def nll(logits, target):

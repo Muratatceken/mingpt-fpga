@@ -24,6 +24,18 @@
    "version": "v0.3",
    "change": "v2 eğitim derlemi tanımlandı, v2 sonuçları görülmeden. Tanı: etiketler ufka (30/120) ve toleransa (0/3) karşı doğrulama kümesinde birebir aynı (label_sensitivity.json); OC/A hatası etiketten gelmiyor. Eğitim derleminde tek bir OC olayının YUKU_KAPAT ile karşılandığı bağlamda NORMAL etiketi payı 0,58; OC şablon bölümleri her aralıklı üyenin ilk olayını da içerdiği için bu bağlamı 50/50 öğretiyor (oc_diagnosis.json). v2 derlemi = v1 derlemi + sözleşme dağılımından (geçici %70, aralıklı %30) 8.000 serbest koşu OC bölümü, yeni tohum ad alanı train_v2_oc; davranış karışımı, eğitim tarifi (lr 1e-3, batch 64, 6.000 adım) ve mimari v1 ile aynı; LM ve GRU 3'er tohum. Kabul, v0.2'deki üç koşulla.",
    "effect": "eğitim derlemi v2 (aday); doğrulama ve test bölümleri değişmez"
+  },
+  {
+   "date": "17.12.2026",
+   "version": "v0.4",
+   "change": "Kapalı döngü ölçütlerinin işlemsel tanımı (D5.1 v1, docs/decision/D5.1_metrikler.md): 1.200 eşleşmemiş bölüm (5 arıza sınıfı × 2 gürültü, 80 adım, değerlendirme parametreleri), tohumlar küme adından (val_cl kuru çalıştırma, test_cl yalnız final_eval). Kaçırılan arıza = K_miss > 0 (K'den aşırı akım olayının kaçınılmaz ilk adımı çıkarılır); toparlanma süresi = hoşgörüsüz gereksinimin başlangıcından ilk karşılandığı adıma, bölüm sonunda sansürlü; ham öneri ihlali = gerekçe kodu ≠ OK olan bölüm.",
+   "effect": "ölçüt tanımı; derlem ve modeller değişmez"
+  },
+  {
+   "date": "17.12.2026",
+   "version": "v0.5",
+   "change": "Derlem üretecinin tekrarlanabilirliği (WP2.6 benchmark dondurma). İlk yeniden üretim denemesinde val ve test birebir aynı çıktı, eğitim derlemleri farklı çıktı. Neden: v1 eğitim derlemi (21.11.2026 19:43) FSM, 5261fcb'de (21.11.2026 20:14; düşük şiddetli OC için akım sıçraması, 2 adımlı gerilim yanıtı) güncellenmeden önce toplandı, davranış karışımı FSM'i keşif politikası olarak kullanıyor. Düzeltme: FSMPolicy(v0=True) eski FSM'i yeniden üretir (5dd5d91'deki FSM ile 1,6 milyon kararda birebir); dataset.Mix v1 derlemi için v0'ı, v2 OC eki (17.12.2026, güncel FSM ile toplandı) için güncel FSM'i kullanır. Değerlendirilen FSM (kural, FSM, öğrenen modellerle karşılaştırılan) güncel FSM'dir.",
+   "effect": "derlemler, modeller ve sonuçlar değişmez; yeniden üretim artık birebir (manifests/benchmark_v1.json)"
   }
  ]
 }

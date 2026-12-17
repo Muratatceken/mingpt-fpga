@@ -171,9 +171,11 @@ def _behaviour(B, rng):
 class Mix:
     """mixes rule / FSM / random per episode (oracle handled by run_episodes)."""
 
-    def __init__(self, B, beh, rng):
+    def __init__(self, B, beh, rng, fsm_v0=True):
         self.beh = beh
-        self.r, self.f, self.x = RulePolicy(B), FSMPolicy(B), RandomSafe(B, rng)
+        # behaviour FSM: v0 for the v1 corpus (collected before the FSM update of 5261fcb), the current FSM for the
+        # v2 OC episodes (collected after it); see FSMPolicy and changelog v0.5
+        self.r, self.f, self.x = RulePolicy(B), FSMPolicy(B, v0=fsm_v0), RandomSafe(B, rng)
 
     def reset(self, idx=None):
         self.r.reset(), self.f.reset(), self.x.reset()
@@ -183,11 +185,11 @@ class Mix:
         return np.select([self.beh == 0, self.beh == 1, self.beh == 3], [ar, af, ax], ar)
 
 
-def free_running(B, rng, tag, N=80, ftype=None):
+def free_running(B, rng, tag, N=80, ftype=None, fsm_v0=True):
     P = sample_params(rng, B, ftype=ftype, train=True)
     bank = NoiseBank([seed_of(tag, b) for b in range(B)], N + 62)
     beh = _behaviour(B, rng)
-    pol = Mix(B, beh, rng)
+    pol = Mix(B, beh, rng, fsm_v0=fsm_v0)
     rec = run_episodes(Plant(P, bank), pol, N, label=True, oracle_eps=(beh == 2, 0.2), rng=rng)
     xs = [rec["seq"][b] for b in range(B)]
     ys = [rec["a_star"][b] for b in range(B)]
@@ -252,7 +254,7 @@ def gen_train_v2(n_oc=N_OC_V2, chunk=2000):
     X, Y, inf = [], [], []
     for c0 in range(0, n_oc, chunk):
         B = min(chunk, n_oc - c0)
-        x, y, i = free_running(B, rng, f"train_v2_oc/free/{c0}", ftype=F_OC)
+        x, y, i = free_running(B, rng, f"train_v2_oc/free/{c0}", ftype=F_OC, fsm_v0=False)
         X += x
         Y += y
         inf += [dict(d, kind="free_oc_v2") for d in i]

@@ -1,0 +1,115 @@
+{
+ "name": "gru_s1_h16",
+ "run": "model/decision/gru_s1",
+ "random": null,
+ "spec": {
+  "cls": "RNN",
+  "kwargs": {
+   "V": 64,
+   "T": 256,
+   "n_embd": 48,
+   "n_hidden": 82,
+   "cell": "gru"
+  }
+ },
+ "contract_sha256": "0b1ea82508605a72f9dfbb8c3f0e1ad9c8e463e5fa36c26b79e788067af99b6c",
+ "calibration": {
+  "source": "train.npz",
+  "n": 300,
+  "rng": 12345,
+  "indices_sha256": "f2f9fd7f2a0f322f410386874af1c316aabd1338b751168423e995da6dd3cbeb"
+ },
+ "hs16": true,
+ "agreement_val": {
+  "n": 960,
+  "agree": 0.99375,
+  "float_acc": 0.9427083333333334,
+  "int_acc": 0.940625,
+  "margin_q05": 0.276489254874634,
+  "n_disagree": 6,
+  "agree_margin_ge_0p2": 0.9978378378378379,
+  "n_margin_ge_0p2": 925,
+  "disagreements": [
+   {
+    "j": 96,
+    "template": "BAT_SEN",
+    "d": 2,
+    "member": "A",
+    "float_act": 2,
+    "int_act": 3,
+    "float_margin": 0.2861,
+    "float_ok": true,
+    "int_ok": false
+   },
+   {
+    "j": 798,
+    "template": "OC",
+    "d": 32,
+    "member": "A",
+    "float_act": 0,
+    "int_act": 2,
+    "float_margin": 0.2035,
+    "float_ok": true,
+    "int_ok": false
+   },
+   {
+    "j": 812,
+    "template": "OC",
+    "d": 2,
+    "member": "A",
+    "float_act": 2,
+    "int_act": 0,
+    "float_margin": 0.0032,
+    "float_ok": false,
+    "int_ok": true
+   },
+   {
+    "j": 876,
+    "template": "OC",
+    "d": 32,
+    "member": "A",
+    "float_act": 2,
+    "int_act": 0,
+    "float_margin": 0.0032,
+    "float_ok": false,
+    "int_ok": true
+   },
+   {
+    "j": 908,
+    "template": "OC",
+    "d": 8,
+    "member": "A",
+    "float_act": 0,
+    "int_act": 2,
+    "float_margin": 0.076,
+    "float_ok": true,
+    "int_ok": false
+   },
+   {
+    "j": 934,
+    "template": "OC",
+    "d": 16,
+    "member": "A",
+    "float_act": 0,
+    "int_act": 2,
+    "float_margin": 0.0869,
+    "float_ok": true,
+    "int_ok": false
+   }
+  ]
+ },
+ "tv": {
+  "n": 8,
+  "lengths": [
+   240,
+   240,
+   240,
+   240,
+   240,
+   240,
+   240,
+   240
+  ]
+ },
+ "seconds": 106.8
+}

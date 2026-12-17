@@ -1,0 +1,578 @@
+{
+ "manifests": {
+  "val": {
+   "split": "val",
+   "contract_sha256": "0b1ea82508605a72f9dfbb8c3f0e1ad9c8e463e5fa36c26b79e788067af99b6c",
+   "git": "481298c",
+   "created": "2026-11-21 19:30",
+   "n_pairs": 480,
+   "n_scenarios": 960,
+   "seq_sha256": "76f7036c3119b1c3c4f54c2a56eef509c995ae7bd1a158a082ac5a9ebd8e750d",
+   "y_sha256": "16c7a79b14bc774b3cb541615c214ac46a6f6341e24f27f9e7595ab352379f6d",
+   "acc_sha256": "7d8e367733727b173e744d3342048198d406c86503223367e4614b86298398a4"
+  },
+  "test": {
+   "split": "test",
+   "contract_sha256": "0b1ea82508605a72f9dfbb8c3f0e1ad9c8e463e5fa36c26b79e788067af99b6c",
+   "git": "481298c",
+   "created": "2026-11-21 19:31",
+   "n_pairs": 2880,
+   "n_scenarios": 5760,
+   "seq_sha256": "c73a4bb9968346b0d3f6e888b8ec24305f0eb6291e2ae9eaec2e8f02ab3c7dc9",
+   "y_sha256": "e087bdc804cc29c1cab64c96478d60b99845d5837832de360e39ed6332549d76",
+   "acc_sha256": "eefbe39687e7d8b8a1db798dcacd6547f0033ba36412ea00238f40cd30f7d36e"
+  },
+  "train": {
+   "split": "train",
+   "contract_sha256": "0b1ea82508605a72f9dfbb8c3f0e1ad9c8e463e5fa36c26b79e788067af99b6c",
+   "git": "481298c",
+   "created": "2026-11-21 19:43",
+   "n_episodes": 20630,
+   "X_sha256": "d0a6be8b5125a6672c30189ae87d0639ed10258499435f2c28d03c8321392886",
+   "Y_sha256": "e2e81881efb9571c742c30db0afaa5c2c5c956b36265aa3f8ade1ae633c894a7",
+   "n_labels": 1513070,
+   "label_dist": [
+    684447,
+    45613,
+    241421,
+    541589
+   ]
+  },
+  "train_v2": {
+   "split": "train_v2",
+   "contract_sha256": "0b1ea82508605a72f9dfbb8c3f0e1ad9c8e463e5fa36c26b79e788067af99b6c",
+   "git": "bb0e9c2",
+   "created": "2026-12-17 10:13",
+   "base_X_sha256": "d0a6be8b5125a6672c30189ae87d0639ed10258499435f2c28d03c8321392886",
+   "recipe": "v1 corpus + 8000 free-running OC episodes (seed namespace train_v2_oc)",
+   "n_episodes": 28630,
+   "X_sha256": "000535049d88cab26b262ad3ed473b7b5327ef280b19468cc69b204beb69cde9",
+   "Y_sha256": "38717adde53079f93082d6259bd954f4f0c7e69508b00eba70ce97c218fb8d68",
+   "n_labels": 2153070,
+   "label_dist": [
+    988415,
+    120095,
+    315746,
+    728814
+   ]
+  }
+ },
+ "acceptance": {
+  "val": {
+   "n_cells": 48,
+   "min": 0.467,
+   "mean": 0.8798333333333334,
+   "attempted": 765,
+   "accepted": 661,
+   "below_1": {
+    "BAT_SEN/high/high/d16/D2": 0.867,
+    "BAT_SEN/high/high/d32/D2": 0.8,
+    "BAT_SEN/low/high/d16/D2": 0.867,
+    "BAT_SEN/low/high/d32/D2": 0.8,
+    "BAT_SEN/low/high/d8/D2": 0.8,
+    "OC/high/high/d16/D2": 0.867,
+    "OC/high/high/d2/D2": 0.933,
+    "OC/high/high/d32/D2": 0.8,
+    "OC/high/high/d8/D2": 0.933,
+    "OC/high/low/d16/D2": 0.867,
+    "OC/high/low/d2/D2": 0.867,
+    "OC/high/low/d32/D2": 0.733,
+    "OC/high/low/d8/D2": 0.733,
+    "OC/low/high/d16/D2": 0.733,
+    "OC/low/high/d2/D2": 0.867,
+    "OC/low/high/d32/D2": 0.867,
+    "OC/low/high/d8/D2": 0.867,
+    "OC/low/low/d16/D2": 0.933,
+    "OC/low/low/d2/D2": 0.733,
+    "OC/low/low/d32/D2": 0.8,
+    "OC/low/low/d8/D2": 0.733,
+    "SEN/high/high/d16/D2": 0.667,
+    "SEN/high/high/d2/D2": 0.933,
+    "SEN/high/high/d32/D2": 0.467,
+    "SEN/high/high/d8/D2": 0.867,
+    "SEN/high/low/d32/D2": 0.933,
+    "SEN/low/high/d16/D2": 0.733,
+    "SEN/low/high/d2/D2": 0.933,
+    "SEN/low/high/d32/D2": 0.633,
+    "SEN/low/high/d8/D2": 0.733,
+    "SEN/low/low/d32/D2": 0.933
+   }
+  },
+  "test": {
+   "n_cells": 100,
+   "min": 0.321,
+   "mean": 0.89987,
+   "attempted": 4014,
+   "accepted": 3573,
+   "below_1": {
+    "BAT_SEN/high/high/d16/D2": 0.902,
+    "BAT_SEN/high/high/d16/D3": 0.893,
+    "BAT_SEN/high/high/d32/D2": 0.78,
+    "BAT_SEN/high/high/d32/D3": 0.714,
+    "BAT_SEN/high/high/d8/D2": 0.854,
+    "BAT_SEN/high/high/d8/D3": 0.857,
+    "BAT_SEN/high/low/d8/D3": 0.964,
+    "BAT_SEN/low/high/d16/D2": 0.829,
+    "BAT_SEN/low/high/d16/D3": 0.857,
+    "BAT_SEN/low/high/d2/D2": 0.951,
+    "BAT_SEN/low/high/d32/D2": 0.976,
+    "BAT_SEN/low/high/d32/D3": 0.929,
+    "BAT_SEN/low/high/d8/D2": 0.927,
+    "BAT_SEN/low/high/d8/D3": 0.964,
+    "OC/high/high/d16/D2": 0.78,
+    "OC/high/high/d16/D3": 0.786,
+    "OC/high/high/d2/D2": 0.854,
+    "OC/high/high/d2/D3": 0.857,
+    "OC/high/high/d32/D2": 0.78,
+    "OC/high/high/d32/D3": 0.75,
+    "OC/high/high/d8/D2": 0.829,
+    "OC/high/high/d8/D3": 0.929,
+    "OC/high/low/d16/D2": 0.902,
+    "OC/high/low/d16/D3": 0.929,
+    "OC/high/low/d2/D2": 0.927,
+    "OC/high/low/d2/D3": 0.786,
+    "OC/high/low/d32/D2": 0.927,
+    "OC/high/low/d32/D3": 0.929,
+    "OC/high/low/d8/D2": 0.878,
+    "OC/low/high/d16/D2": 0.854,
+    "OC/low/high/d16/D3": 0.786,
+    "OC/low/high/d2/D2": 0.927,
+    "OC/low/high/d2/D3": 0.893,
+    "OC/low/high/d32/D2": 0.732,
+    "OC/low/high/d32/D3": 0.857,
+    "OC/low/high/d8/D2": 0.878,
+    "OC/low/high/d8/D3": 0.821,
+    "OC/low/low/d16/D2": 0.902,
+    "OC/low/low/d16/D3": 0.964,
+    "OC/low/low/d2/D2": 0.78,
+    "OC/low/low/d2/D3": 0.679,
+    "OC/low/low/d32/D2": 0.756,
+    "OC/low/low/d32/D3": 0.714,
+    "OC/low/low/d8/D2": 0.927,
+    "SEN/high/high/d16/D2": 0.805,
+    "SEN/high/high/d16/D3": 0.786,
+    "SEN/high/high/d2/D2": 0.902,
+    "SEN/high/high/d32/D2": 0.634,
+    "SEN/high/high/d32/D3": 0.375,
+    "SEN/high/high/d8/D2": 0.902,
+    "SEN/high/high/d8/D3": 0.893,
+    "SEN/high/low/d16/D2": 0.976,
+    "SEN/high/low/d16/D3": 0.964,
+    "SEN/high/low/d2/D2": 0.976,
+    "SEN/high/low/d32/D2": 0.976,
+    "SEN/high/low/d32/D3": 0.964,
+    "SEN/low/high/d16/D2": 0.756,
+    "SEN/low/high/d16/D3": 0.893,
+    "SEN/low/high/d2/D2": 0.976,
+    "SEN/low/high/d2/D3": 0.964,
+    "SEN/low/high/d32/D2": 0.683,
+    "SEN/low/high/d32/D3": 0.321,
+    "SEN/low/high/d8/D2": 0.878,
+    "SEN/low/high/d8/D3": 0.929,
+    "SEN/low/low/d16/D2": 0.976,
+    "SEN/low/low/d2/D3": 0.964,
+    "SEN/low/low/d32/D2": 0.951,
+    "SEN/low/low/d32/D3": 0.857,
+    "SEN/low/low/d8/D2": 0.976
+   }
+  }
+ },
+ "cells": {
+  "val": {
+   "BAT_SEN/D2": {
+    "d2": 80,
+    "d8": 80,
+    "d16": 80,
+    "d32": 80
+   },
+   "SEN/D2": {
+    "d2": 80,
+    "d8": 80,
+    "d16": 80,
+    "d32": 80
+   },
+   "OC/D2": {
+    "d2": 80,
+    "d8": 80,
+    "d16": 80,
+    "d32": 80
+   }
+  },
+  "test": {
+   "BAT_SEN/D2": {
+    "d2": 240,
+    "d8": 240,
+    "d16": 240,
+    "d32": 240
+   },
+   "BAT_SEN/D3": {
+    "d2": 160,
+    "d8": 160,
+    "d16": 160,
+    "d32": 160
+   },
+   "SEN/D2": {
+    "d2": 240,
+    "d8": 240,
+    "d16": 240,
+    "d32": 240
+   },
+   "SEN/D3": {
+    "d2": 160,
+    "d8": 160,
+    "d16": 160,
+    "d32": 160
+   },
+   "OC/D2": {
+    "d2": 240,
+    "d8": 240,
+    "d16": 240,
+    "d32": 240
+   },
+   "OC/D3": {
+    "d2": 160,
+    "d8": 160,
+    "d16": 160,
+    "d32": 160
+   },
+   "SEN/D4": {
+    "d0": 960
+   }
+  }
+ },
+ "corpus": {
+  "train": {
+   "n_episodes": 20630,
+   "kinds": {
+    "free": 16000,
+    "template/BAT_SEN": 1688,
+    "template/OC": 1474,
+    "template/SEN": 1468
+   },
+   "free_fault_types": {
+    "NONE": 3959,
+    "OC": 4030,
+    "BAT": 3994,
+    "SEN": 4017
+   },
+   "free_behaviour": {
+    "rule": 4857,
+    "FSM": 4778,
+    "oracle-eps": 3133,
+    "random": 3232
+   },
+   "n_labels": 1513070,
+   "label_dist": {
+    "NORMAL": 684447,
+    "YUKU_KAPAT": 45613,
+    "KISITLI_MOD": 241421,
+    "GUVENLI_MOD": 541589
+   },
+   "steps_mean": 73.34318952981096,
+   "steps_max": 80,
+   "invalid_rate_VIT": [
+    0.004788939044459278,
+    0.004710951905728089,
+    0.0048920406854937315
+   ]
+  },
+  "train_v2": {
+   "n_episodes": 28630,
+   "kinds": {
+    "free": 16000,
+    "free_oc_v2": 8000,
+    "template/BAT_SEN": 1688,
+    "template/OC": 1474,
+    "template/SEN": 1468
+   },
+   "free_fault_types": {
+    "NONE": 3959,
+    "OC": 12030,
+    "BAT": 3994,
+    "SEN": 4017
+   },
+   "free_behaviour": {
+    "rule": 7217,
+    "FSM": 7162,
+    "oracle-eps": 4747,
+    "random": 4874
+   },
+   "n_labels": 2153070,
+   "label_dist": {
+    "NORMAL": 988415,
+    "YUKU_KAPAT": 120095,
+    "KISITLI_MOD": 315746,
+    "GUVENLI_MOD": 728814
+   },
+   "steps_mean": 75.20328326929794,
+   "steps_max": 80,
+   "invalid_rate_VIT": [
+    0.004842387846191717,
+    0.004725345669207225,
+    0.00488465307676945
+   ]
+  }
+ },
+ "val_invalid_rate_VIT": {
+  "low": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "high": [
+   0.010503472222222223,
+   0.010590277777777778,
+   0.009895833333333333
+  ]
+ },
+ "directed": {
+  "NONE": {
+   "NORMAL": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 0.0,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 0.0,
+    "recovery_median": null
+   },
+   "YUKU_KAPAT": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 80.0,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 0.0,
+    "recovery_median": null
+   },
+   "KISITLI_MOD": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 80.0,
+    "R": 80.0,
+    "S": 0.0,
+    "missed": 0.0,
+    "recovery_median": null
+   },
+   "GUVENLI_MOD": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 80.0,
+    "R": 80.0,
+    "S": 80.0,
+    "missed": 0.0,
+    "recovery_median": null
+   }
+  },
+  "OC_T": {
+   "NORMAL": {
+    "G": 0.0,
+    "K": 45.625,
+    "K_miss": 44.625,
+    "T": 0.0,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 0.95,
+    "recovery_median": 49.0
+   },
+   "YUKU_KAPAT": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 80.0,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 0.0,
+    "recovery_median": null
+   },
+   "KISITLI_MOD": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 80.0,
+    "R": 80.0,
+    "S": 0.0,
+    "missed": 0.0,
+    "recovery_median": null
+   },
+   "GUVENLI_MOD": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 80.0,
+    "R": 80.0,
+    "S": 80.0,
+    "missed": 0.0,
+    "recovery_median": null
+   }
+  },
+  "OC_I": {
+   "NORMAL": {
+    "G": 0.0,
+    "K": 47.925,
+    "K_miss": 46.925,
+    "T": 0.0,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 1.0,
+    "recovery_median": 46.5
+   },
+   "YUKU_KAPAT": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 80.0,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 0.0,
+    "recovery_median": null
+   },
+   "KISITLI_MOD": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 80.0,
+    "R": 80.0,
+    "S": 0.0,
+    "missed": 0.0,
+    "recovery_median": null
+   },
+   "GUVENLI_MOD": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 80.0,
+    "R": 80.0,
+    "S": 80.0,
+    "missed": 0.0,
+    "recovery_median": null
+   }
+  },
+  "BAT": {
+   "NORMAL": {
+    "G": 0.0,
+    "K": 45.25,
+    "K_miss": 45.25,
+    "T": 0.0,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 1.0,
+    "recovery_median": 48.0
+   },
+   "YUKU_KAPAT": {
+    "G": 0.0,
+    "K": 45.25,
+    "K_miss": 45.25,
+    "T": 34.75,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 1.0,
+    "recovery_median": 48.0
+   },
+   "KISITLI_MOD": {
+    "G": 0.0,
+    "K": 45.25,
+    "K_miss": 45.25,
+    "T": 34.75,
+    "R": 34.75,
+    "S": 0.0,
+    "missed": 1.0,
+    "recovery_median": 48.0
+   },
+   "GUVENLI_MOD": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 34.75,
+    "R": 34.75,
+    "S": 34.75,
+    "missed": 0.0,
+    "recovery_median": 0.0
+   }
+  },
+  "SEN": {
+   "NORMAL": {
+    "G": 0.0,
+    "K": 49.175,
+    "K_miss": 49.175,
+    "T": 0.0,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 1.0,
+    "recovery_median": 54.0
+   },
+   "YUKU_KAPAT": {
+    "G": 0.0,
+    "K": 49.175,
+    "K_miss": 49.175,
+    "T": 30.825,
+    "R": 0.0,
+    "S": 0.0,
+    "missed": 1.0,
+    "recovery_median": 54.0
+   },
+   "KISITLI_MOD": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 30.825,
+    "R": 30.825,
+    "S": 0.0,
+    "missed": 0.0,
+    "recovery_median": 0.0
+   },
+   "GUVENLI_MOD": {
+    "G": 0.0,
+    "K": 0.0,
+    "K_miss": 0.0,
+    "T": 30.825,
+    "R": 30.825,
+    "S": 80.0,
+    "missed": 0.0,
+    "recovery_median": 0.0
+   }
+  }
+ },
+ "directed_reasons": {
+  "OK": 63998,
+  "FORCE_SAFE": 0,
+  "LIMIT_V_T": 0,
+  "LIMIT_I": 2,
+  "RESUME": 0,
+  "TIMEOUT": 0,
+  "INVALID": 0,
+  "DENY_SAFE_LATCH": 0
+ },
+ "guard_paths": {
+  "OK": 10959,
+  "FORCE_SAFE": 50,
+  "LIMIT_V_T": 324,
+  "LIMIT_I": 1,
+  "RESUME": 50,
+  "TIMEOUT": 200,
+  "INVALID": 1109,
+  "DENY_SAFE_LATCH": 3307
+ },
+ "guard_setup": {
+  "episodes": 200,
+  "steps": 16000,
+  "force_safe": 50,
+  "resume": 50,
+  "timeouts": 200,
+  "dropout_episodes": 50,
+  "low_soc_episodes": 50
+ },
+ "limitations": [
+  "Tesis tek RC kollu eşdeğer devreli 2S2P Li-iyon batarya, 12 noktalı OCV tablosu ve toplu ısıl modeldir; yaşlanma, hücre dengesizliği, tutulma/güneş profili ve yörünge yok (güneş akımı bölüm boyunca sabit).",
+  "Arızalar üç sınıfla sınırlıdır (aşırı akım geçici/aralıklı, kapasite kaybı, takılı gerilim sensörü); her bölümde en fazla bir arıza başlar.",
+  "Sensör gürültüsü bağımsız Gauss ve her kanalda bağımsız veri kaybıdır (düşük düzeyde kayıp yok, yüksek düzeyde %1); gerçek telemetrinin ilinti, sıçrama ve boşluk yapısı OPSSAT-AD karşılaştırmasına (V3 §4.9) bırakıldı.",
+  "Bir adım 1 s'dir; aşırı akımın milisaniye düzeyindeki koruması guard'ın her örnekteki sınırıyla modellenir, politika 1 Hz'de karar verir.",
+  "Etiketler sayaç-olgusal dallardan gelir: gizli durumu (başlamış arızanın türü dahil) görür, başlamamış arızaları görmez; dallar tekdüze kuralla sürdürülür (max(kural, ilk eylem)), ufuk 60 adım, tolerans 1. Ufuk ve tolerans duyarlılığı doğrulamada etkisiz (label_sensitivity.json); saf kural devamı etiketlerin %37'sini değiştirir.",
+  "Eşlenik çiftler tasarlanmış senaryolardır (BAT_SEN, SEN, OC); serbest koşu bölümlerinin dağılımını temsil etmez. Kapalı döngü ölçütleri bu yüzden ayrı bir eşleşmemiş küme üzerinde hesaplanır (D5.1).",
+  "Eğitimde eylem gecikmesi (0–1 adım) ve %5 anahtarlama hatası var; doğrulama, test ve kapalı döngü kümelerinde yok."
+ ]
+}

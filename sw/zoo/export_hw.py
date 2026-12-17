@@ -121,7 +121,8 @@ def export(name, seqs, gen=0, gen_start=0, q=None, out=None, quiet=False):
         elif op == "HRESET":
             tb = q.tab[o["table"]]
             vlen = max(vlen, len(tb))
-            prog.append(word(op=OPC[op], dst=BUF["HS"], n0=len(tb), base0=tabs.put(o["table"], tb)))
+            prog.append(word(op=OPC[op], dst=BUF["HS"], mode=int(bool(o.get("hs16"))), n0=len(tb),
+                             base0=tabs.put(o["table"], tb)))
         elif op == "NORM":
             src16, dst16 = o["src"] == "R", o["dst"] == "R"
             mode = int(o["kind"] == "ln") | (int(src16) << 1) | (int(dst16) << 2)
@@ -173,7 +174,8 @@ def export(name, seqs, gen=0, gen_start=0, q=None, out=None, quiet=False):
                              k64=(o["m0"] << 8) | o["sh"]))
         elif op == "GRUUPD":
             n = len(q.tab["h0"])
-            prog.append(word(op=OPC[op], src0=BUF[o["z"]], src1=BUF[o["hb"]], dst=BUF["HS"], n0=n))
+            prog.append(word(op=OPC[op], src0=BUF[o["z"]], src1=BUF[o["hb"]], dst=BUF["HS"],
+                             mode=int(bool(o.get("hs16"))), n0=n))
         elif op == "COPY":
             n = len(q.tab["h0"]) if o["dst"] == "HS" else None
             prog.append(word(op=OPC[op], src0=BUF[o["src"]], dst=BUF[o["dst"]], n0=n))

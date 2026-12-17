@@ -1,0 +1,13 @@
+\texttt{tok\_embeddings (çıkışla paylaşılan)} & $64 \times 32$ & $2\,048$ \\
+\multicolumn{3}{@{}l}{\emph{katman başına} ($\times 2$)}\\
+\quad\texttt{attention\_norm (kazanç)} & $32$ & $32$ \\
+\quad\texttt{wq} & $32 \times 32$ & $1\,024$ \\
+\quad\texttt{wk} & $16 \times 32$ & $512$ \\
+\quad\texttt{wv} & $16 \times 32$ & $512$ \\
+\quad\texttt{wo} & $32 \times 32$ & $1\,024$ \\
+\quad\texttt{ffn\_norm} & $32$ & $32$ \\
+\quad\texttt{w1, w3} & $2 \times 168 \times 32$ & $10\,752$ \\
+\quad\texttt{w2} & $32 \times 168$ & $5\,376$ \\
+\quad katman toplamı & & $19\,264$ \\
+\texttt{norm} (son) & $32$ & $32$ \\ \midrule
+\textbf{toplam} & $2048 + 2\cdot 19\,264 + 32$ & $\mathbf{40\,608}$ \\

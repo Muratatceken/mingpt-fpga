@@ -1,0 +1,100 @@
+\section{RNN: geçmişi bir durumda biriktirmek}\label{sec:rnn}
+
+\begin{sezgi}
+RNN her yeni tokenda aynı küçük ağı çalıştırır ve geçmişi tek bir sabit boyutlu vektörde (hidden state $h_t$) taşır: ``şimdiye kadar gördüklerimin özeti + yeni token → yeni özet''.
+\end{sezgi}
+
+\subsection{Denklemler ve açılmış hali}
+
+Elman tipi RNN \cite{elman1990}:
+\begin{equation}\label{eq:rnn}
+h_t = \tanh\bigl(W_{xh}\,x_t + W_{hh}\,h_{t-1} + b\bigr),\qquad z_t = W_{hy} h_t + b_y .
+\end{equation}
+Aynı $W_{xh}, W_{hh}$ her adımda kullanılır (parameter sharing); bu yüzden dizinin uzunluğu ne olursa olsun parametre sayısı sabittir. Dizinin uzunluğu boyunca açıldığında (unrolled) RNN çok derin bir ileri beslemeli ağa dönüşür:
+
+\begin{center}
+\begin{tikzpicture}[node distance=6mm and 11mm, font=\sffamily\small]
+  \foreach \i/\l in {0/{t-2},1/{t-1},2/t} {
+    \node[accbox, minimum width=12mm] (h\i) at (2.6*\i,0) {$h_{\l}$};
+    \node[membox, below=7mm of h\i, minimum width=12mm] (x\i) {$x_{\l}$};
+    \node[box, above=7mm of h\i, minimum width=12mm] (z\i) {$z_{\l}$};
+    \draw[flow] (x\i) -- node[lbl, right]{$W_{xh}$} (h\i);
+    \draw[flow] (h\i) -- node[lbl, right]{$W_{hy}$} (z\i);
+  }
+  \node[left=9mm of h0] (hm) {$\cdots$};
+  \node[right=9mm of h2] (hp) {$\cdots$};
+  \draw[accflow] (hm) -- (h0);
+  \draw[accflow] (h0) -- node[bw, above]{$W_{hh}$} (h1);
+  \draw[accflow] (h1) -- node[bw, above]{$W_{hh}$} (h2);
+  \draw[accflow] (h2) -- (hp);
+\end{tikzpicture}
+\end{center}
+
+\begin{ornek}[: iki adım, $H=2$]
+\input{gen/ex_rnn}
+\end{ornek}
+
+\subsection{Zaman boyunca geri yayılım ve gradyan sönmesi}
+
+Kayıp $t$ anındaysa, $k$ adım önceki duruma etkisi zincir kuralıyla Jacobian'ların çarpımıdır (BPTT, \cite{werbos1990}):
+\begin{equation}\label{eq:bptt}
+\frac{\partial \mathcal L_t}{\partial h_{t-k}} = \frac{\partial \mathcal L_t}{\partial h_t}\prod_{i=t-k+1}^{t} J_i,\qquad
+J_i = \frac{\partial h_i}{\partial h_{i-1}} = \diag\bigl(\phi'(a_i)\bigr)\,W_{hh},
+\end{equation}
+burada $a_i$ tanh'in girişi ve $\phi=\tanh$. Şekil~\ref{fig:activations} bu türevlerin büyüklüğünü gösterir: $|\sigma'|\le1/4$, $|\tanh'|\le1$ ve doyumda ikisi de sıfıra gider.
+
+\begin{figure}[htbp]\centering
+\fig{fig_activations}
+\captionof{figure}{Şekil: sigmoid ve tanh ile türevleri. $|\sigma'|\le 1/4$, $|\tanh'|\le 1$; doyumda (büyük $|x|$) türevler sıfıra gider.}
+\label{fig:activations}
+\end{figure}
+
+\begin{lemma}[gradyan sönmesi için yeterli koşul \cite{bengio1994,pascanu2013}]\label{lem:vanish}
+$\gamma = \sup_x|\phi'(x)|$ olsun. $\gamma\,\|W_{hh}\|_2 < 1$ ise
+$\bigl\|\prod_{i=t-k+1}^{t} J_i\bigr\|_2 \le (\gamma\|W_{hh}\|_2)^k \xrightarrow{k\to\infty} 0$.
+\end{lemma}
+\begin{proof}
+Spektral norm alt-çarpımsaldır: $\|AB\|_2\le\|A\|_2\|B\|_2$. Köşegen matrisin normu en büyük mutlak köşegen elemanıdır, yani $\|\diag(\phi'(a_i))\|_2\le\gamma$. Dolayısıyla her çarpan için $\|J_i\|_2\le\gamma\|W_{hh}\|_2$ ve $k$ çarpanın normu bunun $k$'ıncı kuvvetiyle sınırlıdır.
+\end{proof}
+
+Ters yönde, $\|W_{hh}\|$ büyükse çarpım üstel büyüyebilir (\emph{exploding gradient}). Pascanu vd. \cite{pascanu2013} patlamanın gerekli koşulunun $\|W_{hh}\|_2 > 1/\gamma$ (en büyük tekil değer) olduğunu gösterir; patlayan gradyan pratikte \emph{gradient clipping} ile kontrol edilir (bizim eğitimde norm $\trClip$). Sönme ise kırpmayla düzelmez; mimari değişiklik ister.
+
+\begin{ornek}[: tek boyutlu RNN, $h_t=\tanh(w\,h_{t-1}+0{,}5)$]
+$|\partial h_T/\partial h_0| = \prod_{t=1}^{T} |w|\,(1-h_t^2)$; aynı sabit girişle $T$ adım:
+\begin{center}\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & $T=1$ & $T=5$ & $T=10$ & $T=20$ & $T=50$ \\ \midrule
+\tabinput{gen/tab_vanishing.tex}
+\bottomrule
+\end{tabular}
+\end{center}
+$w=2$ ``büyük ağırlık'' olsa bile tanh doyuma girer: $h_t\to0{,}986$, $1-h_t^2\approx0{,}028$, adım başına çarpan $|w|(1-h_t^2)\approx0{,}056$. Gradyan yine söner; büyük ağırlık sönmeyi çözmez.
+\end{ornek}
+
+\begin{figure}[htbp]\centering
+\fig{fig_vanishing}
+\captionof{figure}{Şekil: $H=32$ boyutlu rastgele bir RNN'de $\|\partial h_t/\partial h_{t-k}\|_2$. tanh'li ağlarda spektral yarıçap $\rho(W)$ 1,5 olsa bile gradyan üstel söner; doğrusal ağ ($\rho=1{,}1$) üstel büyür. Eğri \dosya{figs.py:fig\_vanishing} ile hesaplandı.}
+\label{fig:vanishing}
+\end{figure}
+
+Şekil~\ref{fig:vanishing} aynı etkiyi $H=32$ boyutlu rastgele ağlarda gösterir: tanh'li ağda spektral yarıçap $1{,}5$ olsa bile gradyan söner, çünkü doyum türevleri küçültür; doğrusal ağda $\rho=1{,}1$ gradyanı üstel büyütür.
+
+\subsection{İki yapısal sınır: darboğaz ve seri hesap}
+
+\paragraph{Darboğaz.} $t$ anına kadar olan her şey $h_t\in\R^{H}$'ye sığmak zorundadır. Bilgi kuramı açısından durumu $b$ bit ile saklanan bir RNN, geçmişin en çok $2^{Hb}$ farklı ``özetini'' ayırt edebilir; model hangi bilginin saklanacağına eğitimde karar vermek zorundadır. Bizim GRU'muzda $H=82$; donanımda durum INT8 tutulduğu için bu $82\times 8 = 656$ bittir (Bölüm~\ref{sec:q-gru}).
+
+\paragraph{Seri hesap.} $h_t$, $h_{t-1}$ bitmeden hesaplanamaz. Eğitimde $n$ uzunluklu bir dizi için $n$ adım sırayla yürütülür; GPU'nun paralelliği zaman ekseninde kullanılamaz. Bizim eğitimlerimizde GRU bu yüzden CPU'da koşturuldu ve tohum başına yaklaşık $\trGruMin$ dakika sürdü (üç tohum paralel); LM aynı veri ve aynı adım sayısıyla Apple GPU'sunda (MPS) $\trLmMin$–$\trLmMax$ dakikada bitti. Cihazlar farklı olduğu için bu bir hız ölçümü değil, zaman ekseninde seri döngünün GPU'dan yararlanamamasının pratik sonucudur.
+
+\paragraph{Ama çıkarımda bir avantaj.} Çıkarımda (inference) RNN'in token başına işi ve belleği \emph{sabittir}: yalnız $h_{t-1}$ saklanır. FPGA gibi belleği kıt bir donanım için bu çok çekicidir. Attention bu avantajı kaybeder; Bölüm~\ref{sec:att-fpga}'de bunu nasıl geri aldığımızı göreceğiz.
+
+\begin{proje}
+\texttt{RNN(cell="rnn")} sınıfı (\dosya{sw/zoo/models.py}) $h_t=\tanh(W[x_t;h_{t-1}]+b)$'yi tek bir doğrusal katmanla yazar (girdi ve durum birleştirilir). Derleyici (\dosya{sw/zoo/ir.py:compile\_rnn}) bunu dört komuta çevirir: \texttt{HRESET} (yalnız $t=0$'da öğrenilmiş $h_0$'ı yükler), \texttt{EMB8}, iki kaynaklı \texttt{GEMV} (\texttt{A} ve \texttt{HS} tamponları; çıkışta tanh tablosu) ve \texttt{COPY B→HS}. Karar problemimizde vanilla RNN değil GRU kullanıldı.
+\end{proje}
+
+\begin{sorular}
+\soru{Lemma~\ref{lem:vanish}'deki ispatta hangi adım tanh yerine sigmoid kullanılınca sınırı $4$ kat sıkılaştırır?}
+\soru{Gradient clipping neden patlamayı çözer de sönmeyi çözmez?}
+\soru{Örnekteki $\partial h_2/\partial h_1$ matrisinin normu 1'den küçük. Bu RNN 20 adım önceki girdiyi öğrenebilir mi? Neden?}
+\soru{RNN'in çıkarımda token başına sabit bellek kullanması hangi donanım kısıtına iyi uyar?}
+\end{sorular}

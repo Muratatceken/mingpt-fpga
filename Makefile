@@ -1,5 +1,7 @@
 # minGPT -> FPGA : local flow (Python + Verilator). Vivado flow: see scripts/*.tcl
 PYTHON    ?= python3
+DEC_GRU   ?= gru_v2_s0
+SPLIT     ?= val
 VERILATOR ?= verilator
 NSEQ      ?= 729
 
@@ -10,7 +12,8 @@ RTL    = $(shell cat scripts/files.f)
 .PHONY: all model train quantize eval export sim test-arith selftest lint synth report gelisim clean \
         zoo-train zoo-quant zoo-sim zoo-synth zoo-pipeline zoo-fuzz zoo-arith zoo-dse paper \
         nexys nexys-sim nexys-all nexys-fuzz nexys-icarus nexys-netlist nexys-synth nexys-bit nexys-prog nexys-pnr xc7-toolchain lowbit sunum-yerel cpu-baseline \
-        dec-test dec-data dec-train dec-pkg dec-units dec-export dec-sim dec-top dec-synth dec-pnr dec-netlist dec-eval dec-drift dec-finalize dec-m1
+        dec-test dec-data dec-train dec-pkg dec-units dec-export dec-sim dec-long dec-top dec-synth dec-pnr dec-netlist dec-eval dec-drift dec-finalize dec-m1 \
+        dec-benchmark dec-coverage dec-closed-loop dec-ablation dec-freeze dec-softcore dec-fx dec-closed dec-diffverify dec-hw dec-final el-kitabi
 
 all: test-arith sim selftest
 
@@ -138,6 +141,10 @@ gelisim:           # tarihsel gelişim raporu -> report/gelisim/gelisim_raporu.p
 	cd report/gelisim && $(PYTHON) veri.py && latexmk -xelatex -interaction=nonstopmode -outdir=build gelisim_raporu.tex \
 	  && cp build/gelisim_raporu.pdf gelisim_raporu.tmp.pdf && mv gelisim_raporu.tmp.pdf gelisim_raporu.pdf
 
+el-kitabi:         # LLM/FPGA çalışma el kitabı -> report/el_kitabi/el_kitabi.pdf (şekil ve sayılar figs.py ile repodan)
+	cd report/el_kitabi && $(PYTHON) figs.py && latexmk -xelatex -interaction=nonstopmode -outdir=build el_kitabi.tex \
+	  && cp build/el_kitabi.pdf el_kitabi.tmp.pdf && mv el_kitabi.tmp.pdf el_kitabi.pdf
+
 lint:
 	$(VERILATOR) --lint-only -Wall -Wno-fatal -Wno-WIDTHEXPAND -Wno-UNUSEDSIGNAL $(RTL) --top-module gpt_top
 
@@ -153,6 +160,29 @@ dec-test:          # Python unit tests (tokenizer, simulator, guard, labeler, pa
 	$(PYTHON) -m pytest -q tests/decision
 dec-data:          # val + frozen test + training corpus -> data/decision, manifests -> sw/decision/manifests
 	cd sw/decision && $(PYTHON) dataset.py all
+dec-benchmark:     # WP2.6 freeze: regenerate all splits in a temp tree, compare checksums -> manifests/benchmark_v1.json
+	PYTHON=$(PYTHON) scripts/dec_benchmark.sh
+dec-coverage:      # D2.6 coverage report (manifests, corpora, directed suites, guard paths)
+	cd sw/decision && $(PYTHON) coverage.py
+dec-closed-loop:   # D5.1 closed-loop metrics on the validation set val_cl (rule, FSM, GRU/LM float, INT8)
+	cd sw/decision && $(PYTHON) closed_loop.py --split val_cl --int8 lm_s0,lm_s1,lm_s2,gru_s0,gru_s1,gru_s2
+dec-ablation:      # D3.6 ablation report + the M3 selection rule of changelog v0.2 -> docs/decision/D3.6_ablasyon_raporu.md
+	cd sw/decision && $(PYTHON) ablation_report.py
+dec-freeze:        # M3: frozen policy set and hashes -> model/decision/frozen_v1/policies_v1.json (re-export check)
+	cd sw/decision && $(PYTHON) freeze.py --check
+dec-softcore:      # H3 soft-core baseline: RV32IM firmware on PicoRV32 (Verilator) vs hw_ref, cycles per decision
+	PYTHON=$(PYTHON) scripts/sc_all.sh
+dec-fx:            # S7 fixed-point plant vs the float simulator (sensor codes, closed-loop decisions) -> sonuclar/sim_fx.md
+	cd sw/decision && $(PYTHON) fx_compare.py --int8 lm_s0
+dec-closed:        # S7 closed loop on the FPGA: dec_closed_top (fixed-point plant + decision path) vs cl_ref, every policy
+	PYTHON=$(PYTHON) scripts/dec_closed.sh lm_s0 lm && PYTHON=$(PYTHON) scripts/dec_closed.sh lm_s0 rule && \
+	PYTHON=$(PYTHON) scripts/dec_closed.sh lm_s0 fsm && PYTHON=$(PYTHON) scripts/dec_closed.sh $(DEC_GRU) gru
+dec-diffverify:    # D4.6 differential verification, Python = C = RTL on the frozen networks
+	cd sw/decision && $(PYTHON) diffverify.py
+dec-hw:            # D4.7 every final configuration: RTL check, Yosys, nextpnr 25 MHz, netlist sim -> D4.7_donanim_raporu.md
+	PYTHON=$(PYTHON) scripts/dec_hw_all.sh
+dec-final:         # WP5.2-5.4: make dec-final SPLIT=val (dry run) | SPLIT=test (after M1 approval; one opening)
+	cd sw/decision && $(PYTHON) final_eval.py --split $(SPLIT) $(if $(filter test,$(SPLIT)),--confirm-open-test,)
 dec-train:         # 3 seeds per model, lr 1e-3 (best for llama and GRU in the names zoo sweep)
 	cd sw/decision && $(PYTHON) train_policy.py --model lm --lrs 1e-3 --seeds 0,1,2 --steps 6000 --device mps
 	cd sw/decision && $(PYTHON) train_policy.py --model gru --lrs 1e-3 --seeds 0,1,2 --steps 6000 --jobs 3
@@ -164,6 +194,8 @@ dec-export:        # INT8 export of a promoted model: make dec-export DEC_MODEL=
 	cd sw/decision && $(PYTHON) export_dec.py --run model/decision/$(DEC_MODEL) --name $(DEC_MODEL)
 dec-sim:           # engine-level bit-exactness of the exported model (all 64 logits)
 	scripts/zoo_sim.sh mem/decision/$(DEC_MODEL)
+dec-long:          # S4: 1000-token streams past T (ring-buffer KV) and the 16-bit GRU state, Python = C = RTL
+	PYTHON=$(PYTHON) scripts/dec_long.sh lm_s0 gru_s0_h16
 dec-top:           # decision_top (ROM replay -> engine -> argmax -> guard) vs Python hw_ref
 	scripts/dec_top.sh $(DEC_MODEL)
 dec-synth:         # Yosys resource numbers: guard alone, decision_top with rule / FSM / the engine of DEC_MODEL

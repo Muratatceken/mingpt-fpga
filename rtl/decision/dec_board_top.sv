@@ -66,7 +66,8 @@ module dec_board_top
   logic [31:0] d_hash, dec_cycles;
   decision_top #(.POLICY(POLICY), .NWORDS(NSCEN * NSTEP), .OBS_FILE(OBS_FILE)) u_dec (
     .clk(clk), .rst_n(rst_n), .start(d_start), .base(d_base), .nsteps(8'(NSTEP)), .busy(d_busy), .done(d_done),
-    .hash(d_hash), .tr_we(tr_we), .tr_word(tr_word), .dec_cycles(dec_cycles));
+    .hash(d_hash), .tr_we(tr_we), .tr_word(tr_word), .dec_cycles(dec_cycles),
+    .obs_req(), .obs_valid(1'b0), .obs_in(64'd0), .act_valid(), .act_applied(), .act_mode());
   // scenario sequencer
   logic [7:0] s, npass;
   logic       running, fail, allok;

@@ -1,0 +1,106 @@
+\section{Dil modeli nedir?}\label{sec:dm}
+
+\begin{sezgi}
+Dil modeli, şimdiye kadar görülen tokenlara bakıp \emph{sıradaki token için bir olasılık dağılımı} veren bir fonksiyondur; ``yazma'' ya da ``karar verme'' bu dağılımdan bir seçim yapmaktır.
+\end{sezgi}
+
+\subsection{Token ve sözlük}
+
+Model kelimeyle, harfle ya da ölçümle doğrudan çalışmaz; her şeyi önce sonlu bir \emph{sözlükten} (vocabulary) tamsayı kimlikleri olan \emph{token}lara çevirir. Sözlük boyutu $V$ ise her token $x\in\{0,\dots,V-1\}$'dir. Bir metin modeli için token bir harf ya da kelime parçasıdır. Bizim modelimiz için token, bir ölçümün hangi aralıkta (bin) olduğunu, o anki modu ya da uygulanan eylemi söyler.
+
+\begin{proje}
+Sözlük $V=\vocabSize$ token (\dosya{sw/decision/spec/contract\_v0.json}, \dosya{contract.py:tok\_names}): 0–3 eylemler, 4–6 modlar, 7 \texttt{BOS}, 8–25 gerilim binleri, 26 \texttt{V\_INV} (geçersiz örnek), 27–40 akım binleri, 41 \texttt{I\_INV}, 42–53 sıcaklık binleri, 54 \texttt{T\_INV}, 63 \texttt{PAD}. Bin numarası ``koda eşit ya da küçük sınır sayısı''dır (\dosya{contract.py:bin\_code}); RTL'deki tokenlaştırıcı aynı kuralı uygular. Her zaman adımı beş token üretir: \texttt{V I T MODE ACT} (Bölüm~\ref{sec:karar}).
+\end{proje}
+
+\subsection{Olasılığın zincir kuralı}
+
+Bir dizinin olasılığı, her tokenın kendinden öncekilere koşullu olasılıklarının çarpımıdır. Bu bir modelleme varsayımı değil, olasılığın tanımından gelen bir özdeşliktir:
+\begin{equation}\label{eq:zincir}
+p(x_1,\dots,x_n) \;=\; \prod_{t=1}^{n} p\bigl(x_t \mid x_1,\dots,x_{t-1}\bigr).
+\end{equation}
+Dil modeli sağ taraftaki her çarpanı bir sinir ağıyla yaklaşık olarak hesaplar: $p_\theta(x_t\mid x_{<t})$. Mimariler (bigram, MLP, RNN, Transformer) yalnız ``$x_{<t}$'nin ne kadarına ve nasıl bakıldığı'' konusunda ayrılır.
+
+\begin{ornek}[: bigram modeli ve zincir kuralı]
+\input{gen/ex_bigram}
+Bigram modeli $x_{<t}$'nin yalnız son tokenına bakar; yani $p(x_t\mid x_{<t})\approx p(x_t\mid x_{t-1})$. Bu varsayım yanlışsa, örneğin doğru cevap üç adım önceki bir olaya bağlıysa, model onu \emph{hiçbir zaman} öğrenemez.
+\end{ornek}
+
+\subsection{Embedding: tokenı vektöre çevirmek}
+
+\begin{sezgi}
+Embedding, her token için öğrenilen bir satırı tablodan okumaktır; ``tablodan satır okumak'' ile ``one-hot vektörü tabloyla çarpmak'' aynı şeydir.
+\end{sezgi}
+
+\begin{ornek}[: $5\times 3$ embedding tablosu]
+\input{gen/ex_embedding}
+\end{ornek}
+
+Matematik olarak $E\in\R^{V\times C}$ ve $e_x\in\{0,1\}^V$ one-hot vektörüyse $e_x^{\top}E = E_{x,:}$. Neden gerekli? Tamsayı kimlikler arasında anlamlı bir uzaklık yoktur (token 15 token 14'e token 40'tan ``daha yakın'' değildir); embedding, eğitimle her tokena benzer davranan tokenların yakın düştüğü bir $C$ boyutlu konum öğretir. Donanımda bu bir çarpma bile değildir: bellekten bir satır okumadır (\texttt{EMB16}/\texttt{EMB8} komutları, Bölüm~\ref{sec:fpga}).
+
+\subsection{Logit ve softmax}
+
+Modelin son katmanı her token için bir gerçel sayı üretir: \emph{logit} $z\in\R^V$. Olasılığa çevirmek için softmax kullanılır:
+\begin{equation}
+p_i = \softmax(z)_i = \frac{e^{z_i}}{\sum_{j} e^{z_j}}.
+\end{equation}
+Softmax üç özelliği sağlar: çıktılar pozitiftir, toplamları 1'dir ve sıralamayı korur (büyük logit, büyük olasılık).
+
+\begin{ornek}[: dört eylem logiti]
+\input{gen/ex_softmax}
+\end{ornek}
+
+\paragraph{Sayısal kararlılık.} Softmax'ın her logite aynı sabiti eklemeye karşı değişmez olduğu kolayca görülür: $\softmax(z+c\mathbf 1)=\softmax(z)$, çünkü pay ve payda $e^{c}$ ile çarpılır. Bu yüzden her uygulama önce $\max_j z_j$'yi çıkarır; en büyük üs $0$ olur ve taşma imkânsızlaşır:
+\begin{ornek}[: taşma ve maksimumu çıkarma]
+\input{gen/ex_softmax_big}
+\end{ornek}
+Aynı hile tamsayı softmax'ımızın da ilk adımıdır (Bölüm~\ref{sec:q-softmax}).
+
+\subsection{Kayıp: cross-entropy, NLL, perplexity}
+
+Doğru token $y$ ise tek bir tahminin kaybı \emph{negatif log-olabilirlik}tir:
+\begin{equation}
+\mathcal{L}_{\mathrm{CE}}(z, y) = -\ln \softmax(z)_y = -z_y + \ln\sum_j e^{z_j}.
+\end{equation}
+Bir derlemin ortalama kaybını küçültmek, modelin veriye verdiği olasılığı (\ref{eq:zincir}) büyütmekle aynıdır (en büyük olabilirlik, maximum likelihood). \emph{Perplexity} $\mathrm{PPL}=e^{\overline{\mathcal L}}$, modelin her adımda ``kaç seçenek arasında kararsız kaldığı''nın sezgisel ölçüsüdür: düzgün dağılımda $\mathrm{PPL}=V$, mükemmel modelde $1$.
+
+\begin{lemma}[softmax + CE gradyanı]\label{lem:cegrad}
+$\partial \mathcal L_{\mathrm{CE}} / \partial z_i = p_i - [i=y]$.
+\end{lemma}
+\begin{proof}
+$\partial(-z_y)/\partial z_i = -[i=y]$ ve $\partial \ln\sum_j e^{z_j}/\partial z_i = e^{z_i}/\sum_j e^{z_j} = p_i$.
+\end{proof}
+Lemma, eğitimin neden kararlı işlediğini söyler: gradyan her zaman $[-1,1]$ aralığındadır ve tahmin doğruya yaklaştıkça sıfıra gider. Örnekteki dört logit için gradyan $(p_0-1, p_1, p_2, p_3)$'tür.
+
+\subsection{Eğitim: gradyan, geri yayılım, AdamW}
+
+Parametreler $\theta$, kaybı azaltacak yönde adım adım güncellenir: $\theta \leftarrow \theta - \eta\,\nabla_\theta \mathcal L$. Gradyan, hesap grafiği üzerinde zincir kuralının sondan başa uygulanmasıyla (backpropagation) bulunur: $y=f(g(x))$ ise $\partial y/\partial x = f'(g(x))\,g'(x)$; çok boyutta Jacobian matrislerinin çarpımı. RNN'de bu çarpım \emph{zaman boyunca} uzar; Bölüm~\ref{sec:rnn}'nin bütün meselesi budur.
+
+Uygulamada saf gradyan inişi yerine AdamW kullanılır \cite{kingma2015adam,loshchilov2019adamw}. Her parametre için gradyanın kayan ortalaması ($m$) ve karesinin kayan ortalaması ($v$) tutulur; adım $m/\sqrt{v}$ ile ölçeklenir, ağırlık sönümü (weight decay) gradyandan ayrı uygulanır:
+\begin{align}
+m_t &= \beta_1 m_{t-1} + (1-\beta_1) g_t, \qquad v_t = \beta_2 v_{t-1} + (1-\beta_2) g_t^2,\\
+\theta_t &= \theta_{t-1} - \eta_t\Bigl(\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon} + \lambda\,\theta_{t-1}\Bigr),\qquad \hat m_t = \frac{m_t}{1-\beta_1^t},\ \hat v_t = \frac{v_t}{1-\beta_2^t}.
+\end{align}
+
+\begin{proje}
+\dosya{sw/decision/train\_policy.py:run\_one}: AdamW, $\beta=(\trBetaOne, \trBetaTwo)$, $\lambda=\trWd$, öğrenme hızı $\eta=\trLr$; ilk $\trWarmup$ adım doğrusal ısınma, sonra $\eta/30$'a kosinüs iniş; gradyan normu $\trClip$'e kırpılır; $\trSteps$ adım, her adımda $\trBatch$ bölüm. Kayıp yalnız \emph{karar konumlarında} (her adımın \texttt{MODE} tokenı) ve yalnız dört eylem logiti üzerinden hesaplanır: \texttt{F.cross\_entropy(logits[...,:4], y, ignore\_index=-1)}. Yani modelimiz mimari olarak bir dil modelidir (her konumda sonraki token için logit verir), ama eğitimde yalnız ``\texttt{MODE}'dan sonra hangi eylem tokenı gelmeli'' sorusu öğretilir. Etiketler simülatörde her eylemin ileriye koşturulmasıyla bulunur (Bölüm~\ref{sec:karar}).
+\end{proje}
+
+\subsection{Bigram'dan MLP'ye: bağlam penceresi fikri}
+
+Bengio ve arkadaşlarının modeli \cite{bengio2003} son $k$ tokenın embedding'lerini yan yana koyup bir MLP'den geçirir:
+\[
+p(x_t\mid x_{t-k..t-1}) = \softmax\bigl(W_2\tanh(W_1[e_{x_{t-1}};\dots;e_{x_{t-k}}]+b_1)+b_2\bigr).
+\]
+Bu, bigram'ın ``yalnız son token'' sınırını $k$'ya genişletir ama iki bedeli vardır: (i) parametre sayısı $k$ ile doğrusal büyür ($W_1$ $kC$ sütunludur); (ii) $k$ adımdan eski hiçbir şey görülemez. Bu iki sorun iki ayrı çözüm ailesine yol açtı: geçmişi bir \emph{durumda} biriktiren RNN'ler ve geçmişi \emph{saklayıp seçerek okuyan} attention.
+
+\begin{proje}
+\dosya{sw/zoo/models.py}, Karpathy'nin makemore → llama2.c → nanochat çizgisindeki modellerin hepsini aynı arayüzle (\texttt{logits = model(idx)}) yeniden yazar: \texttt{Bigram}, \texttt{MLP}, \texttt{RNN} (vanilla ve GRU), \texttt{BoW}, \texttt{GPT2}, \texttt{MicroGPT}, \texttt{Llama}, \texttt{NanoChat}. Hepsi aynı tamsayı motorda (\dosya{rtl/zoo/zoo\_core.sv}) çalışır. Karar modelimiz bu ailenin \texttt{RNN(cell="gru")} ve \texttt{Llama} sınıflarından türer (\dosya{sw/decision/models\_dec.py}).
+\end{proje}
+
+\begin{sorular}
+\soru{Softmax'a $z$ yerine $z-\max_j z_j$ vermenin sonucu neden değiştirmediğini bir satırda gösterin.}
+\soru{Örnekteki dört logitte doğru eylem $y=0$ iken $\partial\mathcal L/\partial z_0$ kaçtır? İşareti ne anlama gelir?}
+\soru{Bir modelin perplexity'si 64 tokenlık sözlükte 64 çıkıyorsa model ne öğrenmiştir?}
+\soru{Embedding'i ``matris çarpımı'' olarak yazmak, donanımda neden çarpma gerektirmez?}
+\soru{Modelimiz neden ``dil modeli'' sayılıyor, oysa yalnız dört eylem tokenı için eğitiliyor?}
+\end{sorular}

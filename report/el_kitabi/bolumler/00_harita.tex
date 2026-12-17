@@ -1,0 +1,52 @@
+\section*{Büyük resim: bir sayfada bütün hikâye}
+\addcontentsline{toc}{section}{Büyük resim: bir sayfada bütün hikâye}
+\markboth{Büyük resim}{Büyük resim}
+
+Bu kitap tek bir sistemi baştan sona anlatıyor: bir uydunun güç alt sisteminden gelen ölçümleri (gerilim, akım, sıcaklık) her adımda okuyup dört eylemden birini (\texttt{NORMAL}, \texttt{YUKU\_KAPAT}, \texttt{KISITLI\_MOD}, \texttt{GUVENLI\_MOD}) öneren küçük bir dil modeli ve onu FPGA'de, kartın üstünde tek başına çalıştıran tamsayı donanım.
+
+\begin{center}
+\begin{tikzpicture}[node distance=4mm and 5mm, font=\sffamily\scriptsize]
+  \node[membox, minimum width=18mm] (obs) {ölçüm\\$V, I, T$};
+  \node[box, right=of obs, minimum width=19mm] (tok) {tokenlaştırıcı\\5 token/adım};
+  \node[accbox, right=of tok, minimum width=24mm] (lm) {LM ya da GRU\\(tamsayı motor)};
+  \node[box, right=of lm, minimum width=19mm] (arg) {4 logit\\maskeli argmax};
+  \node[warmbox, right=10mm of arg, minimum width=15mm] (g) {guard};
+  \node[goodbox, below=7mm of g, minimum width=15mm] (act) {eylem};
+  \draw[flow] (obs) -- (tok);
+  \draw[flow] (tok) -- (lm);
+  \draw[flow] (lm) -- (arg);
+  \draw[flow] (arg) -- node[lbl, above]{öneri} (g);
+  \draw[flow] (g) -- (act);
+  \draw[flow] (act.west) -| node[lbl, pos=0.25, below]{uygulanan eylem de bir token olur (ACT)} (tok.south);
+\end{tikzpicture}
+\end{center}
+
+\textbf{Yol haritası.}
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Dil modeli} (Bölüm~\ref{sec:dm}) bir token dizisinin sonraki tokenı için olasılık dağılımı veren fonksiyondur. Bizim ``cümlemiz'' telemetri; ``sonraki kelime'' ise eylem tokenı.
+  \item \textbf{RNN} (Bölüm~\ref{sec:rnn}) geçmişi sabit boyutlu bir durum vektörüne sıkıştırır; eğitimde gradyan bu durumdan geriye akarken söner ya da patlar.
+  \item \textbf{LSTM ve GRU} (Bölüm~\ref{sec:gru}) kapılarla gradyana ``kısa yol'' açar; ama hâlâ seri ve hâlâ tek bir darboğaz vektörü var.
+  \item \textbf{Attention} (Bölüm~\ref{sec:att}) geçmişi sıkıştırmak yerine saklar ve her adımda içeriğe göre ``geri bakar''; yol uzunluğu 1 olur, eğitim paralelleşir. Bedeli: geçmiş büyüdükçe bellek (KV cache) ve hesap büyür.
+  \item \textbf{Transformer bloğu} (Bölüm~\ref{sec:tr}): RMSNorm, RoPE, SwiGLU ve bizim iki değişikliğimiz, yani \emph{periyodik RoPE} ve \emph{bantlı attention}. Bunlar FPGA'de belleği sabit tutmanın yolu.
+  \item \textbf{Karar problemi} (Bölüm~\ref{sec:karar}): eşlenik çiftler, çift doğruluğu, $d=32$'de LM'in neden \emph{tam olarak} sıfır aldığı.
+  \item \textbf{Nicemleme} (Bölüm~\ref{sec:q}): her şeyin INT8/INT16/INT32 tamsayılarla, bit düzeyinde tekrarlanabilir biçimde hesaplanması (softmax ve norm dahil).
+  \item \textbf{FPGA} (Bölüm~\ref{sec:fpga}): mikro kodlu motor, çevrim modeli, doğrulama zinciri, Proje II'nin ilk adımları (halka KV, 16 bit GRU durumu) ve planlananlar.
+\end{enumerate}
+
+\begin{table}[h]
+\centering\small
+\caption{Kitabın sık kullandığı sayılar (hepsi \dosya{figs.py} ile üretildi).}
+\begin{tabularx}{\linewidth}{@{}Lr@{}}
+\toprule
+\thead{Büyüklük} & \thead{Değer} \\
+\midrule
+Sözlük boyutu / adım başına token & $\vocabSize$ / $5$ \\
+LM parametresi (2 katman, $C=32$, 4 kafa, 2 KV kafası, gizli 168) & $\lmParams$ \\
+GRU parametresi (embedding 48, durum 82) & $\gruParams$ \\
+Bant genişliği $W$ (katman başına) / LM'in etkin bağlamı & $\bandW$ / $\ctxEff$ token \\
+Doğrulama çift doğruluğu: kural / FSM / GRU / LM & $\pairRule$ / $\pairFsm$ / $\pairGru$ / $\pairLm$ \\
+LM, token başına çevrim (bant dolunca) / karar başına en çok & $\cycTokMax$ / $\cycDecMax$ ($\msDecMax$~ms, 25~MHz) \\
+GRU, karar başına çevrim & $\cycDecGru$ ($\msDecGru$~ms) \\
+\bottomrule
+\end{tabularx}
+\end{table}

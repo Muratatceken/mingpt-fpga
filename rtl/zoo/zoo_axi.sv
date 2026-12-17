@@ -62,7 +62,7 @@ module zoo_axi
   logic [255:0]       ld_data;
 
   zoo_core #(.MEM_DIR(MEM_DIR), .LOADABLE(1'b1), .PRELOAD(1'b0)) u_core (
-    .clk(aclk), .rst_n(aresetn), .start, .tok_in(tok), .pos, .busy, .done, .l_addr, .l_data, .dbg_op,
+    .clk(aclk), .rst_n(aresetn), .start, .tok_in(tok), .pos, .wrap(1'b0), .busy, .done, .l_addr, .l_data, .dbg_op,
     .ld_we, .ld_sel, .ld_addr, .ld_data);
 
   // ---------------- step control, argmax scan, cycle counter ----------------
