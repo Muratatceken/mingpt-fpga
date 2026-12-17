@@ -228,30 +228,85 @@ def pair_table(ok, meta, keys):
     return out
 
 
-def h2(ok, meta, fams, rng):
-    import pandas as pd
-    import statsmodels.api as sm
-    import statsmodels.formula.api as smf
+def logit_cluster(X, y, groups, max_iter=100, tol=1e-10):
+    """Binomial GLM (logit link) by Newton-Raphson with a cluster-robust sandwich covariance, the same estimator as
+    statsmodels GLM(...).fit(cov_type="cluster", cov_kwds={"groups": groups}) with its default small-sample correction
+    G/(G-1) * (N-1)/(N-K); Wald z tests.  numpy only: the analysis environment's pandas/statsmodels do not import
+    (numpy 2 vs. pandas 1.4 ABI), and the estimator is checked against statsmodels in tests/decision/test_h2.py."""
+    X, y = np.asarray(X, float), np.asarray(y, float)
+    n, k = X.shape
+    beta = np.zeros(k)
+
+    def nll(b):
+        eta = X @ b
+        return float(np.sum(np.logaddexp(0.0, eta) - y * eta))
+    f = nll(beta)
+    for it in range(max_iter):
+        mu = 1.0 / (1.0 + np.exp(-(X @ beta)))
+        H = X.T @ (X * (mu * (1 - mu))[:, None])
+        step = np.linalg.solve(H, X.T @ (y - mu))
+        t = 1.0
+        while nll(beta + t * step) > f + 1e-12 and t > 1e-8:
+            t /= 2
+        beta, f_old = beta + t * step, f
+        f = nll(beta)
+        if abs(f_old - f) < tol * (1 + abs(f)):
+            break
+    else:
+        raise RuntimeError("logit did not converge")
+    if np.abs(beta).max() > 30:
+        raise RuntimeError("logit: (quasi-)complete separation")
+    mu = 1.0 / (1.0 + np.exp(-(X @ beta)))
+    Hinv = np.linalg.inv(X.T @ (X * (mu * (1 - mu))[:, None]))
+    u = X * (y - mu)[:, None]                                  # score per observation
+    gid = np.unique(groups, return_inverse=True)[1]
+    G = gid.max() + 1
+    ug = np.zeros((G, k))
+    np.add.at(ug, gid, u)
+    cov = Hinv @ (ug.T @ ug) @ Hinv * (G / (G - 1.0)) * ((n - 1.0) / (n - k))
+    se = np.sqrt(np.diag(cov))
+    z = beta / se
+    return dict(params=beta, bse=se, p=2 * stats.norm.sf(np.abs(z)),
+                ci=np.stack([beta - stats.norm.ppf(0.975) * se, beta + stats.norm.ppf(0.975) * se], 1),
+                n_groups=int(G), iterations=it + 1)
+
+
+def h2_rows(ok, meta, fams):
     rows = []
     for fam in ("gru", "lm"):
         for s, k in enumerate(fams[fam]):
             pair = ok[k].reshape(-1, 2).all(1)
             for j, m in enumerate(meta[::2]):
                 if m["d"] <= 16 and m["template"] != "D4":
-                    rows.append(dict(pair=j, lm=int(fam == "lm"), d=int(m["d"]), seed=s, y=int(pair[j])))
-    df = pd.DataFrame(rows)
-    res = dict(n_rows=len(df), n_pairs=int(df["pair"].nunique()),
-               model="logit P(pair discriminated) ~ lm + d + lm:d + C(seed); SE clustered on the pair; two-sided",
-               cells={})
-    for (lm, d), g in df.groupby(["lm", "d"]):
-        res["cells"][f"{'LM' if lm else 'GRU'}/d{d}"] = float(g["y"].mean())
+                    rows.append((j, int(fam == "lm"), int(m["d"]), s, int(pair[j])))
+    return np.array(rows, dtype=np.int64).reshape(-1, 5)    # pair, lm, d, seed, y
+
+
+H2_COLS = ["Intercept", "C(seed)[T.1]", "C(seed)[T.2]", "lm", "d", "lm:d"]
+
+
+def h2_design(R):
+    pair, lm, d, seed, y = R.T
+    X = np.column_stack([np.ones(len(R)), seed == 1, seed == 2, lm, d, lm * d]).astype(float)
+    return X, y, pair
+
+
+def h2(ok, meta, fams, rng):
+    R = h2_rows(ok, meta, fams)
+    res = dict(n_rows=int(len(R)), n_pairs=int(len(np.unique(R[:, 0]))),
+               model="logit P(pair discriminated) ~ lm + d + lm:d + C(seed); SE clustered on the pair (sandwich, "
+                     "small-sample corrected); two-sided Wald z", cells={})
+    for lm in (0, 1):
+        for d in sorted(set(R[:, 2].tolist())):
+            sel = (R[:, 1] == lm) & (R[:, 2] == d)
+            res["cells"][f"{'LM' if lm else 'GRU'}/d{d}"] = float(R[sel, 4].mean())
     try:
-        fit = smf.glm("y ~ lm * d + C(seed)", df, family=sm.families.Binomial()).fit(
-            cov_type="cluster", cov_kwds=dict(groups=df["pair"].values))
-        ci = fit.conf_int().loc["lm:d"].tolist()
-        res.update(interaction=float(fit.params["lm:d"]), interaction_se=float(fit.bse["lm:d"]),
-                   interaction_ci=[float(c) for c in ci], p=float(fit.pvalues["lm:d"]),
-                   lm_main=float(fit.params["lm"]), d_main=float(fit.params["d"]))
+        X, y, g = h2_design(R)
+        fit = logit_cluster(X, y, g)
+        i, il, idd = H2_COLS.index("lm:d"), H2_COLS.index("lm"), H2_COLS.index("d")
+        res.update(interaction=float(fit["params"][i]), interaction_se=float(fit["bse"][i]),
+                   interaction_ci=[float(c) for c in fit["ci"][i]], p=float(fit["p"][i]),
+                   lm_main=float(fit["params"][il]), d_main=float(fit["params"][idd]))
         res["supported"] = bool(res["p"] < ALPHA and res["interaction"] > 0)
     except Exception as e:                                    # e.g. complete separation
         res.update(error=repr(e), supported=False)
