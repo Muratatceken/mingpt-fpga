@@ -1,0 +1,31 @@
+0 & \texttt{EMB16} & \texttt{} & tables ROM $\to$ R & $34$ \\
+1 & \texttt{NORM} & \texttt{} & R $\to$ A & $137$ \\
+2 & \texttt{GEMV} & \texttt{l0.q} & weights ROM, o8 & $141$ \\
+3 & \texttt{GEMV} & \texttt{l0.k} & weights ROM, o8 & $77$ \\
+4 & \texttt{GEMV} & \texttt{l0.v} & weights ROM, o8 & $77$ \\
+5 & \texttt{ROPE} & \texttt{} & Q/K (vrf) & $56$ \\
+6 & \texttt{ROPE} & \texttt{} & Q/K (vrf) & $28$ \\
+7 & \texttt{KVSTORE} & \texttt{} & vrf $\to$ kmem/vmem & $2$ \\
+8 & \texttt{ATTN} & \texttt{} & Q, kmem, vmem, sbuf $\to$ B & $632$ \\
+9 & \texttt{GEMV} & \texttt{l0.wo} & weights ROM, radd & $141$ \\
+10 & \texttt{NORM} & \texttt{} & R $\to$ A & $137$ \\
+11 & \texttt{GEMV} & \texttt{l0.w1} & weights ROM, lut & $686$ \\
+12 & \texttt{GEMV} & \texttt{l0.w3} & weights ROM, o8 & $685$ \\
+13 & \texttt{MUL} & \texttt{} & F$\odot$G $\to$ F & $171$ \\
+14 & \texttt{GEMV} & \texttt{l0.w2} & weights ROM, radd & $685$ \\
+15 & \texttt{NORM} & \texttt{} & R $\to$ A & $137$ \\
+16 & \texttt{GEMV} & \texttt{l1.q} & weights ROM, o8 & $141$ \\
+17 & \texttt{GEMV} & \texttt{l1.k} & weights ROM, o8 & $77$ \\
+18 & \texttt{GEMV} & \texttt{l1.v} & weights ROM, o8 & $77$ \\
+19 & \texttt{ROPE} & \texttt{} & Q/K (vrf) & $56$ \\
+20 & \texttt{ROPE} & \texttt{} & Q/K (vrf) & $28$ \\
+21 & \texttt{KVSTORE} & \texttt{} & vrf $\to$ kmem/vmem & $2$ \\
+22 & \texttt{ATTN} & \texttt{} & Q, kmem, vmem, sbuf $\to$ B & $632$ \\
+23 & \texttt{GEMV} & \texttt{l1.wo} & weights ROM, radd & $141$ \\
+24 & \texttt{NORM} & \texttt{} & R $\to$ A & $137$ \\
+25 & \texttt{GEMV} & \texttt{l1.w1} & weights ROM, lut & $686$ \\
+26 & \texttt{GEMV} & \texttt{l1.w3} & weights ROM, o8 & $685$ \\
+27 & \texttt{MUL} & \texttt{} & F$\odot$G $\to$ F & $171$ \\
+28 & \texttt{GEMV} & \texttt{l1.w2} & weights ROM, radd & $685$ \\
+29 & \texttt{NORM} & \texttt{} & R $\to$ A & $137$ \\
+30 & \texttt{GEMV} & \texttt{head} & weights ROM, logit & $269$ \\

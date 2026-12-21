@@ -1,0 +1,16 @@
+{
+ "c": {
+  "steps": 480,
+  "errors": 0,
+  "us_per_token": 5
+ },
+ "rtl": {
+  "steps": 480,
+  "bad_steps": 0,
+  "errors": 0,
+  "avg_cycles": 7682,
+  "min_cycles": 6809,
+  "max_cycles": 7817
+ },
+ "tokens": 480
+}

@@ -1,0 +1,610 @@
+% ---------------------------------------------------------------------------
+% Bir kararın baştan sona yolculuğu: deftere yazarak anlatmak için adım adım örnek (lm_s0, FPGA)
+% Derleme: make defter   (veya: python3 report/defter/defter.py && cd report/defter && latexmk -xelatex -outdir=build defter.tex)
+% Bütün sayılar gen/ altında, defter.py ile gerçek modelden (build/decision/lm_s0.qprog.pkl) üretilir.
+% ---------------------------------------------------------------------------
+\documentclass[a4paper,11pt,oneside,parskip=half-]{scrartcl}
+
+\usepackage{mathtools}
+\input{../stil}
+\input{gen/sayilar}
+\usepackage{needspace}
+\setlength{\emergencystretch}{3em}
+\makeatletter\@secpenalty=0\makeatother
+% placeins her bölüm başında bekleyen tabloları boşaltır; tablo tek başına sayfa açmasın, üstte dursun, altına metin devam etsin
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.7}\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.85}\setcounter{topnumber}{3}\setcounter{totalnumber}{4}
+
+\ihead{\sffamily\footnotesize\color{muted}Bir kararın baştan sona yolculuğu\enskip·\enskip lm\_s0, Nexys A7-100T}
+\hypersetup{pdftitle={Bir Kararın Baştan Sona Yolculuğu},pdfauthor={},
+  pdfsubject={Deftere yazarak anlatmak için adım adım örnek}}
+
+\newtcolorbox{sezgi}{enhanced,colback=accentsoft,colframe=accentsoft,arc=2pt,left=9pt,right=9pt,
+  top=6pt,bottom=6pt,title={Basitçe},fonttitle=\sffamily\bfseries\small,coltitle=accent,
+  attach title to upper,after title={.\enspace}}
+\newtcolorbox{defter}{enhanced,breakable,colback=warmsoft,colframe=warm,boxrule=0pt,leftrule=2.6pt,
+  arc=0pt,outer arc=0pt,left=8pt,right=8pt,top=5pt,bottom=5pt,fontupper=\small,
+  title={Deftere yaz},fonttitle=\sffamily\bfseries\small,coltitle=warm,colbacktitle=warmsoft,
+  attach title to upper,after title={.\enspace}}
+\newtcolorbox{fpga}{enhanced,breakable,colback=goodsoft,colframe=good,boxrule=0pt,leftrule=2.6pt,
+  arc=0pt,outer arc=0pt,left=8pt,right=8pt,top=5pt,bottom=5pt,fontupper=\small,
+  title={FPGA'de},fonttitle=\sffamily\bfseries\small,coltitle=good,colbacktitle=goodsoft,
+  attach title to upper,after title={.\enspace}}
+\newtcolorbox{cevap}[1]{enhanced,breakable,colback=white,colframe=accent,boxrule=0.6pt,arc=2pt,
+  left=8pt,right=8pt,top=6pt,bottom=6pt,title={#1},fonttitle=\sffamily\bfseries\small,
+  coltitle=white,colbacktitle=accent}
+\newcommand{\dosya}[1]{\texttt{\small #1}}
+\newcommand{\komut}[3]{\par\needspace{4\baselineskip}\medskip\noindent{\sffamily\bfseries\color{accent}Komut #1:\enspace\texttt{#2}}\quad{\sffamily\bfseries #3}\par\nopagebreak\smallskip}
+
+\begin{document}
+
+% ------------------------------------------------------------------ kapak
+\thispagestyle{empty}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[accent] (current page.north west) rectangle ([yshift=-10cm]current page.north east);
+  \node[anchor=south west,text=white,font=\sffamily\bfseries\fontsize{13}{16}\selectfont]
+    at ([xshift=2.6cm,yshift=-5.2cm]current page.north west) {DEFTERE YAZARAK ANLATMAK İÇİN};
+  \node[anchor=north west,text=white,text width=16cm,align=left,font=\sffamily\bfseries\fontsize{27}{32}\selectfont]
+    at ([xshift=2.6cm,yshift=-5.5cm]current page.north west) {Bir kararın baştan sona yolculuğu};
+  \node[anchor=north west,text=white,text width=15.5cm,align=left,font=\sffamily\fontsize{12.5}{16}\selectfont]
+    at ([xshift=2.6cm,yshift=-7.9cm]current page.north west)
+    {Sensör ölçümünden karta, FPGA'deki küçük dil modelinin (\texttt{lm\_s0}) tek bir kararı: her komut, her bellek, her sayı};
+\end{tikzpicture}
+\vspace*{9.4cm}
+
+\begin{ozet}
+\textbf{Bu belge ne için?} Hoca sunumda şunları istedi: \emph{Attention'ı nerede tutuyoruz? Bir örneği baştan sona adım adım kâğıda yazıp anlat. Her adımda ne yaptın? Training? Kaç layer?} Bu belge bu beş sorunun cevabıdır. Bölüm~\ref{sec:kisa} kısa cevapları verir. Bölüm~\ref{sec:resim}–\ref{sec:zaman}, gerçek bir doğrulama senaryosunun kararını FPGA motorunun 31 komutu boyunca \emph{gerçek sayılarla} izler. Bölüm~\ref{sec:egitim} eğitimi, Bölüm~\ref{sec:adimlar} her mühendislik adımını, Bölüm~\ref{sec:plan} deftere sayfa sayfa ne yazılacağını anlatır.
+
+\textbf{Sayılar nereden?} Hepsi \dosya{report/defter/defter.py} ile gerçek modelden üretildi. Betik örneği token token koşturur, her tokenda 64 logitin donanımın bit-exact referansıyla (\dosya{sw/zoo/quant.py:IntRunner}) aynı olduğunu denetler. Aynı \rtlTokens{} token C yorumlayıcısında ve RTL'de (Verilator) de koşturuldu: \rtlLogits{} logitin hepsi aynı, hata \rtlErrors{} (Bölüm~\ref{sec:rtl}). Yani burada gördüğün her sayı, kartın içindeki devrenin hesapladığı sayıdır.
+\end{ozet}
+
+\tableofcontents
+
+% ======================================================================
+\section{Hocanın soruları: kısa cevaplar}\label{sec:kisa}
+
+\begin{cevap}{Attention'ı nerede tutuyoruz?}
+\textbf{Mimaride:} iki katmanın her birinde bir attention alt bloğu var, yani toplam iki attention. Her birinde 4 sorgu (Q) kafası ve 2 anahtar/değer (K/V) kafası var; kafa boyu 8.
+
+\textbf{FPGA'de (fiziksel olarak):}
+\begin{itemize}[itemsep=1pt]
+  \item \textbf{Geçmiş tokenların K ve V'leri} \emph{KV cache}'te durur. Bunlar iki ayrı blok RAM'dir: \texttt{kmem} ve \texttt{vmem}. Her biri $\kdep$ sözcük $\times$ 8 bayt $=\kvKB$~kB. Sentezde her biri \bramK{} adet RAMB36 olur (Nexys'te \ramTotal{} adet var). Bir sözcük = bir tokenın bir K/V kafası (8 adet INT8). Adres $=(\text{katman}\cdot 256+\text{konum})\cdot 2+\text{kafa}$.
+  \item \textbf{Şu anki tokenın Q, K, V vektörleri} \emph{vektör tamponlarında} (\texttt{vrf}) durur. Bunlar LUT tabanlı küçük RAM'lerdir (LUTRAM, \lutVrf{} adet \texttt{RAM64M}).
+  \item \textbf{Attention skorları}: bir kafanın en çok 64 skoru, \texttt{sbuf} adlı ayrı bir blok RAM'de (\bramS{} adet RAMB18; 256 satır $\times$ 24 bit) tutulur. Skorlar yalnız o kafa hesaplanırken orada durur; bir sonraki kafa üzerine yazar.
+  \item \textbf{$e^x$ tablosu} (softmax için): 256 satırlık sabit tablo (\texttt{exp.mem}), LUT'larda.
+  \item \textbf{$W_q, W_k, W_v, W_o$ ağırlıkları}: bütün ağırlıklarla birlikte ağırlık ROM'unda (\texttt{weights.mem}, \bramW{} RAMB36).
+\end{itemize}
+\textbf{Önemli nokta:} $240\times240$'lık bir attention matrisi \emph{hiçbir zaman} tutulmaz. Her yeni token yalnız kendi \emph{satırını} hesaplar: kendi Q'sunu, KV cache'teki son 64 tokenın K'sıyla karşılaştırır. Geçmiş tokenların K/V'si bir kez hesaplanıp yazıldığı için yeniden hesaplanmaz. Pencere 64 token olduğundan cache bir halka gibi döner ve hiç büyümez. Ayrıntı: Bölüm~\ref{sec:bellek} ve \ref{sec:attn}.
+\end{cevap}
+
+\begin{cevap}{Kaç layer?}
+\textbf{2 transformer katmanı} (blok). Modelin genişliği $d=32$. Her katmanda sırasıyla:
+\begin{enumerate}[itemsep=0pt]
+  \item RMSNorm;
+  \item attention (4 Q kafası, 2 KV kafası, kafa boyu 8, RoPE konum kodlaması, her katmanda son 64 tokenlık pencere);
+  \item residual toplama;
+  \item RMSNorm;
+  \item SwiGLU MLP ($32\to168\to32$);
+  \item residual toplama.
+\end{enumerate}
+En başta embedding (64 token $\times$ 32), en sonda bir RMSNorm ve çıkış katmanı ($32\to64$, embedding ile aynı ağırlıklar) var. Toplam \textbf{\nParams{} parametre} (Tablo~\ref{tab:param}).
+
+\textbf{Neden 2?} İki katman $\times$ 64 pencere, karar tokenının son 127 tokena (yaklaşık 25 adım) bakabilmesini sağlar. Bu, görevdeki geçmiş uzunluklarının çoğu için yeterli. Ayrıca parametre bütçesi karşılaştırdığımız GRU'yla (\gruParams) eşit tutuldu. Motorun programında bu, 31 komut demektir (Tablo~\ref{tab:cyc}).
+\end{cevap}
+
+\begin{cevap}{Training nasıl yapıldı?}
+\begin{itemize}[itemsep=1pt]
+  \item \textbf{Veri:} PyTorch'ta, benzetimden üretilen \trEpisodes{} senaryo ve \trLabels{} karar etiketi. Her senaryo \trStepsMin–\trStepsMax{} adım uzunluğunda.
+  \item \textbf{Etiketler:} karşı-olgusal ileri koşturmayla bulundu. Benzetimi dört kez kopyala, her kopyada başka bir eylem uygula, \labH{} adım ileri koştur, en az maliyetli eylemi seç.
+  \item \textbf{Kayıp:} yalnız karar konumlarında (\texttt{MODE} tokenları) 4 sınıflı cross-entropy.
+  \item \textbf{Optimizasyon:} AdamW, öğrenme oranı \trLr, ilk \trWarm{} adım ısınma, sonra kosinüsle azalma; \trSteps{} adım $\times$ \trBatch{} senaryo.
+  \item \textbf{Süre ve sonuç:} \trDevice{} üzerinde \trMin{} dakika. Doğrulamada senaryo doğruluğu \trAcc, çift doğruluğu \trPair.
+  \item \textbf{Sonrası:} eğitimden sonra INT8'e nicemlendi. Float ve INT8 model \qN{} doğrulama senaryosunun \%\qAgree'inde aynı kararı veriyor.
+\end{itemize}
+Ayrıntı: Bölüm~\ref{sec:egitim}.
+\end{cevap}
+
+\begin{cevap}{Her adımda ne yaptım?}
+On adım var: benzetim, tokenlaştırma, etiketleme, eğitim, derleme, nicemleme, bit-exact referans, bellek görüntüleri, RTL, doğrulama ve kart. Her biri için hangi dosya ve hangi kontrol olduğu Bölüm~\ref{sec:adimlar}'de. Örnek üzerinde ``motor her komutta ne yapıyor'' sorusunun cevabı ise Bölüm~\ref{sec:komut}.
+\end{cevap}
+
+% ======================================================================
+\section{Önce resmin tamamı}\label{sec:resim}
+
+\begin{sezgi}
+Uydu her saniye üç ölçüm verir: gerilim, akım, sıcaklık. Biz bunları \emph{kelimelere} (token) çeviririz ve küçük bir dil modeline okuturuz. Model ``sıradaki kelime ne olmalı'' sorusuna cevap verir; o kelime de bir eylemdir (\texttt{NORMAL}, \texttt{YUKU\_KAPAT}, \texttt{KISITLI\_MOD}, \texttt{GUVENLI\_MOD}). Bir emniyet katmanı (guard) bu öneriyi kontrol eder ve uygular. Hepsi kartın içinde, bilgisayarsız çalışır.
+\end{sezgi}
+
+\begin{figure}[htbp]\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\sffamily\scriptsize, node distance=4mm,
+  b/.style={accbox, minimum height=10mm, align=center, inner sep=3pt},
+  w/.style={warmbox, minimum height=10mm, align=center, inner sep=3pt}]
+  \node[box, minimum height=10mm, align=center] (s) {sensör\\$V,I,T$ kodları};
+  \node[b, right=of s] (tk) {tokenlaştırıcı\\\texttt{V7 I1 T3 MODE}};
+  \node[b, right=of tk, minimum width=30mm] (m) {motor (\texttt{zoo\_core})\\token başına 31 komut\\2 katman};
+  \node[b, right=of m] (am) {4 logit\\argmax};
+  \node[w, right=11mm of am] (g) {guard\\(emniyet)};
+  \node[box, right=of g, minimum height=10mm, align=center] (a) {eylem\\uygula};
+  \draw[flow] (s) -- (tk); \draw[flow] (tk) -- (m); \draw[flow] (m) -- (am); \draw[flow] (am) -- node[lbl,above]{öneri} (g);
+  \draw[flow] (g) -- (a);
+  \draw[flow, warm] (a.south) -- ++(0,-0.7) -| node[lbl, pos=0.25, below]{\textcolor{warm}{uygulanan eylem bir sonraki adımda \texttt{ACT} tokenı olarak modele geri girer}} (m.south);
+  \node[membox, above=5mm of m, align=center, minimum width=30mm] (mem) {BRAM: ağırlıklar, KV cache, skorlar};
+  \draw[flow, <->] (mem) -- (m);
+\end{tikzpicture}
+\end{adjustbox}
+\captionof{figure}{Şekil: bir kararın yolu. Kutuların hepsi FPGA'nin içinde, tek bir saat (25~MHz) ile çalışan devrelerdir.}
+\label{fig:resim}
+\end{figure}
+
+\textbf{Üç sayı akılda kalsın:}
+\begin{itemize}[itemsep=1pt]
+  \item \textbf{Bir adım = 5 token:} \texttt{V I T MODE ACT}.
+  \item \textbf{Bir token = motorun 31 komutu:} programın tamamı bir kez çalışır.
+  \item \textbf{Bir karar = 4 token} (\texttt{V I T MODE}) $=\cycDec$ çevrim $=\msDec$~ms (25~MHz). Bekçi süresi \wdtMs~ms.
+\end{itemize}
+
+\begin{defter}
+Sayfa 1'e bu şekli çiz. Altına yaz: ``ölçüm $\to$ kelime $\to$ model $\to$ 4 puan $\to$ en büyüğü $\to$ emniyet kontrolü $\to$ eylem $\to$ eylem bir sonraki adımda kelime olarak geri döner''.
+\end{defter}
+
+% ======================================================================
+\section{Örneğimiz: geçmişe bakmadan çözülemeyen bir karar}\label{sec:ornek}
+
+\begin{sezgi}
+İki uydu düşün. İkisinde de son 8 saniyedeki ölçümler \emph{birebir aynı}. Birinde gerilim sensörü bozuk (takılı kalmış), diğerinde batarya zayıflamış. Doğru eylemler farklı: sensör arızasında \texttt{KISITLI\_MOD}, batarya arızasında \texttt{GUVENLI\_MOD}. Son 8 saniyeye bakan hiçbir yöntem ikisini ayıramaz. Ayırmanın tek yolu daha eskiye bakmaktır: yük kapatıldığında gerilim ne yaptı?
+\end{sezgi}
+
+Örnek, doğrulama bölümünün \pairIndex{} numaralı çiftidir (şablon \texttt{BAT\_SEN}, $d=\dVal$). Bu, el kitabındaki attention haritasıyla aynı çifttir. İki senaryo (``üye'') var:
+\begin{itemize}[itemsep=1pt]
+  \item \textbf{A:} \templA{} $\to$ doğru eylem \accA;
+  \item \textbf{B:} \templB{} (\onsetB. adımda başlıyor) $\to$ doğru eylem \accB.
+\end{itemize}
+Karar adımı $t_0=\tZero$. Dizi \texttt{BOS} ile başlar ve $k$. adımın tokenları $1+5k,\dots,5+5k$ konumlarındadır. Karar, \tZero. adımın \texttt{MODE} tokenında, yani \textbf{konum \decPos}'da okunur. Model o ana kadar $\nTok$ token görmüştür.
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}rlllllll@{}}
+\toprule
+& \multicolumn{3}{c}{\thead{A: \templA}} & \multicolumn{3}{c}{\thead{B: \templB}} & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\thead{adım} & \thead{V} & \thead{I} & \thead{ACT} & \thead{V} & \thead{I} & \thead{ACT} & \thead{fark}\\ \midrule
+\tabinput{gen/tab_story.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Farkın oluştuğu adımlar ($\bullet$: iki senaryonun farklı olduğu adım). Kovalar: \storyRanges. \texttt{I7} faydalı yük açık, \texttt{I1} kapalı demektir. \diffStep. adımdan sonra iki senaryo token token aynıdır.}
+\label{tab:story}
+\end{table}
+
+\textbf{Hikâyeyi oku (Tablo~\ref{tab:story}):}
+\begin{itemize}[itemsep=1pt]
+  \item \textbf{B'de batarya zayıf.} Yük açıkken (\texttt{I7}) gerilim \texttt{V6}, \texttt{V5}'e çöküyor. 37. adımda guard yükü kapatıyor (\texttt{ACT\_YUKU\_KAPAT}); akım \texttt{I1}'e düşünce gerilim \texttt{V8}'e sıçrıyor. Zayıf bataryanın iç direnci büyüktür, bu yüzden yükle gerilim çok oynar.
+  \item \textbf{A'da sensör takılı.} Akım \texttt{I7}'den \texttt{I1}'e düşse de gerilim hep \texttt{V7}. Sensör gerçeği göstermiyor.
+  \item \textbf{40.–47. adımlar iki senaryoda tamamen aynı:} \texttt{V7 I1 T3 MODE\_NORMAL ACT\_YUKU\_KAPAT}. Son \sameTail{} token birebir aynı.
+\end{itemize}
+
+Karar adımının ve önceki iki adımın tokenları (B; A'da da aynı):
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}rrlrl@{}}
+\toprule
+\thead{konum} & \thead{adım} & \thead{token} & \thead{id} & \thead{anlamı} \\ \midrule
+\tabinput{gen/tab_tokens.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Son üç adım. Karar, konum \decPos'daki \decTok{} tokenından sonra okunur. Token id'leri 0–63 arasıdır: 0–3 eylemler, 4–6 modlar, 7 \texttt{BOS}, 8–26 gerilim, 27–41 akım, 42–54 sıcaklık.}
+\label{tab:tokens}
+\end{table}
+
+\begin{fpga}
+Tokenlaştırıcı (\texttt{dec\_tokenizer}, \dosya{rtl/decision/dec\_policies.sv}) bir karşılaştırıcı zinciridir. Gerilim kodu 6\,950~mV ise kaç sınır değerinin ($6\,000, 6\,200, \dots, 8\,200$) altında kaldığı sayılır: 7 kenar $\le 6\,950$, yani kova 7, token $8+7=15$ (\texttt{V7}). Python'daki \dosya{tokenizer.py} ile aynı kural.
+\end{fpga}
+
+\begin{defter}
+Sayfa 2: iki sütun aç, A ve B. 34–41. adımların \texttt{V} ve \texttt{I} tokenlarını yaz. 37. adımda ``yük kapandı'' diye ok çiz. B'de \texttt{V5}$\to$\texttt{V8} sıçramasını, A'da hep \texttt{V7} kalışını daire içine al. Altına: ``40–47 aynı, karar farklı olmalı $\Rightarrow$ geçmişe bakmak şart''.
+\end{defter}
+
+% ======================================================================
+\section{Motorun içi: neyi nerede tutuyoruz?}\label{sec:bellek}
+
+\begin{sezgi}
+FPGA'deki motor, ``model şeklinde bir devre'' değil, küçük bir \emph{işlemcidir}. Bir ROM'dan 31 komutluk programı okur ve her komutu kendi işlem biriminde yapar (matris-vektör çarpımı, norm, attention…). Modelin bütün sayıları (ağırlıklar, tablolar) kartın içindeki bellek bloklarındadır. Her yeni token için program baştan sona bir kez çalışır.
+\end{sezgi}
+
+\begin{figure}[htbp]\centering
+\begin{adjustbox}{max width=\linewidth}
+\begin{tikzpicture}[font=\sffamily\scriptsize,
+  unit/.style={accbox, minimum width=21mm, minimum height=9mm, align=center},
+  mem/.style={membox, minimum width=34mm, minimum height=6.2mm, align=center, inner sep=2pt}]
+  \node[warmbox, minimum width=30mm, minimum height=8mm, align=center] (ctl) at (3.6,2.2) {denetleyici: komutu getir, çöz};
+  \node[mem] (prog) at (-1.2,2.2) {\texttt{prog.mem}: 31 komut};
+  \draw[flow] (prog) -- (ctl);
+  \node[unit] (gemv) at (0,0.6) {GEMV\\8 çarpıcı şerit};
+  \node[unit] (norm) at (2.4,0.6) {NORM\\karekök, bölme};
+  \node[unit] (att) at (7.2,0.6) {ATTN\\8 şerit, $e^x$ tablo};
+  \node[unit] (misc) at (4.8,0.6) {EMB, ROPE,\\KVSTORE, MUL};
+  \foreach \u in {gemv,norm,att,misc} \draw[flow] (ctl.south) -- (\u.north);
+  \node[box, minimum width=88mm, minimum height=7mm, align=center] (vrf) at (3.6,-1.0)
+    {vektör tamponları \texttt{vrf} (LUTRAM): A, B, F, G, Q, K, Vb \quad·\quad R (INT16) \quad·\quad L (logit)};
+  \foreach \u in {gemv,norm,att,misc} \draw[flow,<->] (\u.south) -- (\u.south |- vrf.north);
+  \node[mem] (w) at (11.6,2.3) {\texttt{weights.mem}: \bramW{} RAMB36};
+  \node[mem] (p) at (11.6,1.55) {\texttt{params.mem}: \bramP{} RAMB36};
+  \node[mem] (t) at (11.6,0.8) {\texttt{tables.mem}: \bramT{} RAMB36};
+  \node[membox, minimum width=34mm, minimum height=6.2mm, align=center, inner sep=2pt, fill=accentsoft, draw=accent] (k) at (11.6,0.05) {\textbf{KV cache} \texttt{kmem}: \bramK{} RAMB36};
+  \node[membox, minimum width=34mm, minimum height=6.2mm, align=center, inner sep=2pt, fill=accentsoft, draw=accent] (v) at (11.6,-0.7) {\textbf{KV cache} \texttt{vmem}: \bramV{} RAMB36};
+  \node[membox, minimum width=34mm, minimum height=6.2mm, align=center, inner sep=2pt, fill=accentsoft, draw=accent] (s) at (11.6,-1.45) {\textbf{skorlar} \texttt{sbuf}: \bramS{} RAMB18};
+  \draw[flow,<->] (att.east) -- (9.5,0.6) |- (k.west);
+  \draw[flow,<->] (9.5,0.6) |- (v.west);
+  \draw[flow,<->] (9.5,0.6) |- (s.west);
+\end{tikzpicture}
+\end{adjustbox}
+\captionof{figure}{Şekil: motorun bellekleri ve FPGA'deki karşılıkları (sayılar \texttt{lm\_s0} kartının sentezlenmiş netlist'inden). Üstteki üç ROM'u GEMV, NORM, EMB ve ROPE birimleri okur. Mavi çerçeveli üçü attention'ın belleğidir ve yalnız ATTN birimine bağlıdır (KVSTORE oraya yazar).}
+\label{fig:bellek}
+\end{figure}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}>{\raggedright}p{3.2cm}>{\raggedright}p{5.3cm}>{\raggedright\arraybackslash}p{5.2cm}@{}}
+\toprule
+\thead{Ne} & \thead{İçerik} & \thead{FPGA'de nerede} \\ \midrule
+Program & 31 komut $\times$ 256 bit & LUT (küçük ROM) \\
+Ağırlıklar & bütün $W$ matrisleri, INT8 (\wDepth{} sözcük $\times$ 8 bayt) & \bramW{} RAMB36 (\texttt{weights.mem}) \\
+Yeniden ölçekleme & her çıkış için $m_0$, kaydırma & \bramP{} RAMB36 (\texttt{params.mem}) \\
+Tablolar & embedding ($64\times32$, INT16), RoPE cos/sin ($256\times4$) & \bramT{} RAMB36 (\texttt{tables.mem}) \\
+\textbf{K cache} & her (katman, konum, KV kafası) için 8 bayt; $\kdep$ sözcük & \textbf{\bramK{} RAMB36} (\texttt{kmem}) \\
+\textbf{V cache} & aynısı & \textbf{\bramV{} RAMB36} (\texttt{vmem}) \\
+\textbf{Skor tamponu} & bir kafanın skorları, 24 bit & \textbf{\bramS{} RAMB18} (\texttt{sbuf}) \\
+Vektör tamponları & A, B, F, G, Q, K, Vb (INT8) & \lutVrf{} \texttt{RAM64M} (LUTRAM) \\
+Residual $R$, logit $L$ & 32 ve 64 adet INT16 & \lutR{} \texttt{RAM32M}, \lutL{} \texttt{RAM64M} \\
+$e^x$ tablosu, SiLU tablosu & 256 satır & LUT ROM \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Bellek haritası. Kaynak: motorun RTL'i (\dosya{zoo\_core.sv}) ve \texttt{lm\_s0} kartının sentezlenmiş netlist'i.}
+\label{tab:bellek}
+\end{table}
+
+\begin{defter}
+Sayfa 3: sol tarafa ``motor'' kutusu (denetleyici + 4 birim), sağ tarafa bellek kutuları. KV cache ve \texttt{sbuf}'u renkli kalemle işaretle: ``attention'ın belleği burası''. Yanına KV adres formülünü yaz: $(\text{katman}\cdot256+\text{konum})\cdot2+\text{kafa}$.
+\end{defter}
+
+% ======================================================================
+\section{Bir token, 31 komut: karar tokenının yolculuğu}\label{sec:komut}
+
+Şimdi B senaryosunda konum \decPos'daki \decTok{} tokenını (id \embId) motorun içinde komut komut izliyoruz. Bu tokendan önceki \decPos{} token aynı programdan zaten geçti ve K/V'lerini KV cache'e yazdı. Sayıların hepsi INT8 ya da INT16 tamsayıdır; FPGA'de kayan nokta yoktur. Gerçek değeri merak edersen ölçekle çarparsın (her adımda yazdım).
+
+\subsection{Katman 0}
+
+\komut{0}{EMB16}{embedding}
+\begin{sezgi}
+Her kelimenin bir ``kimlik kartı'' var: 32 sayı. Eğitimde öğrenildi, kartta bir tablonun bir satırıdır. Token id \embId{} ise tablonun \embId. satırını oku.
+\end{sezgi}
+Tablodan okunan satır, residual tampon $R$'ye (32 adet INT16) yazılır. İlk 8 değer (üst satır), ve $2^{-\FR}=1/\SR$ ile çarpılmış gerçek değerleri (alt satır):
+\begin{center}\small
+\begin{tabular}{@{}rrrrrrrr@{}}
+\tabinput{gen/tab_emb.tex}
+\end{tabular}
+\end{center}
+
+\komut{1}{NORM}{RMSNorm}
+\begin{sezgi}
+Vektörün ``ses seviyesini'' ayarla. Bütün sayıları, karelerinin ortalaması 1 olacak şekilde ölçekle. Böylece sonraki çarpımlarda sayılar taşmaz ve çok küçülmez.
+\end{sezgi}
+Formül: $a_i = \mathrm{round}\big(32\cdot x_i/\mathrm{rms}(x)\big)$, $\mathrm{rms}(x)=\sqrt{\tfrac1{32}\sum x_j^2}$. Çıkış INT8, ölçeği $1/32$. Donanımda bölme ve karekök şöyle yapılır:
+\begin{enumerate}[itemsep=1pt]
+  \item $\sum x_j^2 = \normSumSq$; küçük bir $\varepsilon$ terimi eklenir: $Q=\normQ$.
+  \item $Q$ önce $4^{\normk}$ ile büyütülür (hassasiyet için), sonra tamsayı karekökü alınır: $\sqrt{Q\cdot 4^{\normk}}=\normRt$.
+  \item Tek bir bölme yapılır: $\text{inv}=\lfloor K\cdot 2^{\normk}/\normRt\rfloor=\normInv$ ($K=\normK$ sabiti derleyiciden gelir).
+  \item Her eleman için bir çarpma ve bir kaydırma: $a_i=(x_i\cdot\text{inv}+2^{30})\gg\normShift$.
+\end{enumerate}
+Örnek: $x_0=\normXz$, rms $\approx\normRmsInt$ $\Rightarrow$ $32\cdot\normXz/\normRmsInt\approx\normOutzExact$, donanım $a_0=\normOutz$ verir. İlk 8 çıkış (üst) ve tam formülle hesaplanan (alt):
+\begin{center}\small
+\begin{tabular}{@{}rrrrrrrr@{}}
+\tabinput{gen/tab_norm.tex}
+\end{tabular}
+\end{center}
+RMSNorm'un öğrenilmiş kazancı ayrı bir komut değildir: derleyici onu bir sonraki matrisin ağırlıklarına katlar.
+
+\komut{2–4}{GEMV}{$Q$, $K$, $V$ vektörleri}
+\begin{sezgi}
+Normlanmış vektörden üç yeni vektör üret. \textbf{Q (query, soru):} ``ben geçmişte neye bakmalıyım?''. \textbf{K (key, etiket):} ``ben şuyum''. \textbf{V (value, içerik):} ``bende bu bilgi var''. Üçü de bir matrisle çarpmaktır: her çıkış, 32 girişin ağırlıklı toplamı.
+\end{sezgi}
+$Q=W_q a$ (32 çıkış), $K=W_k a$ (16 çıkış = 2 kafa $\times$ 8), $V=W_v a$ (16). Çıkış 0'ı ($q_0$) baştan sona açalım. 32 çarpım:
+\begin{center}\scriptsize\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\tabinput{gen/tab_gemv_q0.tex}
+\end{tabular}
+\end{center}
+\begin{enumerate}[itemsep=1pt]
+  \item \textbf{Topla} (INT32 birikimci): $\text{acc}=\sum_i a_i w_{0,i}=\qAcc$.
+  \item \textbf{Yeniden ölçekle} (requantize). Her çıkışın kendi tamsayı çarpanı $m_0=\qMz$ ve kaydırması $sh=\qSh$ var:
+  \[ q_0=(\text{acc}\cdot m_0+2^{sh-1})\gg sh=(\qAcc\cdot\qMz+\qTwoSh)\gg\qSh=\qOut. \]
+  Bu, $\text{acc}\times\qMz/2^{\qSh}=\text{acc}\times\qReal$ demektir: kayan nokta çarpımını bir tamsayı çarpma ve bir kaydırmayla yapıyoruz.
+\end{enumerate}
+Sonuç vektörlerin ilk 8 elemanı:
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\tabinput{gen/tab_qkv.tex}
+\end{tabular}
+\end{center}
+\begin{fpga}
+GEMV birimi 8 çarpıcı şerittir. Her çevrimde giriş vektörünün bir elemanı 8 şeride birden verilir; her şerit kendi çıkışının toplamını biriktirir. 32 girişli 32 çıkışlı $W_q$ için 4 blok $\times$ yaklaşık 32 çevrim, toplam \gemvQCyc{} çevrim (Tablo~\ref{tab:cyc}). Ağırlıklar \texttt{weights.mem}'den 8 bayt 8 bayt okunur.
+\end{fpga}
+
+\komut{5–6}{ROPE}{konum bilgisi}
+\begin{sezgi}
+Model ``hangi token kaç adım önceydi'' bilgisini nereden alıyor? Q ve K vektörlerinin her sayı çiftini, tokenın konumuna bağlı bir açıyla döndürürüz. İki token arasındaki açı farkı aralarındaki mesafeye eşit olur. Q ile K'nın çarpımı da yalnız bu farka, yani \emph{göreli} mesafeye bağlı kalır.
+\end{sezgi}
+Konum \decPos{} için tablo satırı \ropeRow{} okunur ($256$ periyotlu tablo; açılar $2\pi\cdot m\cdot\text{konum}/256$, $m\in\{\ropeM\}$). İlk çift için $m=\ropeMz$: $\cos=\ropeC/2^{14}$, $\sin=\ropeS/2^{14}$, açı $\ropeDeg^\circ$. $Q$'nun 0. kafasının ilk çifti $(a,b)=(\ropeA,\ropeB)$:
+\[ a'=(a\cos-b\sin+2^{13})\gg14=\ropeYa,\qquad b'=(a\sin+b\cos+2^{13})\gg14=\ropeYb. \]
+Q için 4 kafa $\times$ 4 çift, K için 2 kafa $\times$ 4 çift aynı şekilde döner.
+
+\komut{7}{KVSTORE}{K ve V'yi KV cache'e yaz}
+\begin{sezgi}
+Bu tokenın etiketi (K) ve içeriği (V) deftere yazılır. Bundan sonra gelecek her token bu satırı okuyabilir. Kendi K/V'mizi önce yazıyoruz, çünkü token kendisine de bakabilir.
+\end{sezgi}
+Katman 0, konum \decPos: K kafası 0 adres $(0\cdot256+\decPos)\cdot2+0=\kvAddrA$'a, kafa 1 adres \kvAddrB'a yazılır; V aynı adreslere \texttt{vmem}'de. (Katman 1'de aynı token \kvAddrLa{} ve \kvAddrLb'e yazacak.) Örneğin \texttt{vmem}[\kvAddrA] $=$ (\kvVzero). Tek çevrim.
+
+\subsection{Attention: işin kalbi}\label{sec:attn}
+
+\komut{8}{ATTN}{katman 0 attention}
+\begin{sezgi}
+Şu anki tokenın sorusunu (Q) penceredeki her geçmiş tokenın etiketiyle (K) karşılaştır. Benzerlik puanını iki vektörün çarpımı (dot product) verir. Puanları yüzdeye çevir (softmax). Sonra içerikleri (V) bu yüzdelerle karıştır. ``Kime ne kadar kulak vereyim'' sorusunun cevabı budur.
+\end{sezgi}
+
+Pencere son $\bandW$ tokendır: konum \bandLo–\decPos. 0. Q kafası 0. KV kafasını kullanır (4 Q kafası 2 KV kafasını paylaşır). Bu kafa için Q vektörü (8 sayı): (\aLzQ).
+
+\textbf{Adım 1: skorlar.} Penceredeki her $j$ konumu için KV cache'ten K okunur ve $s_j=\sum_{i=0}^{7}q_i\,k_{j,i}$ hesaplanır. Örneğin konum \aLzTopPos'ün K'sı (\aLzTopK) ile $s=\aLzTopS$. 64 skor \texttt{sbuf}'a yazılır. Her çevrimde 8 şerit bir skoru hesaplar.
+
+\textbf{Adım 2: en büyük skor.} $m=\max_j s_j=\aLzMax$. Softmax'ı en büyükten çıkararak hesaplarız; böylece üstel hiçbir zaman 1'i geçmez, taşma olmaz.
+
+\textbf{Adım 3: $e^x$ yerine tablo.} Kayan nokta $\exp$ yok. Onun yerine $e_j\approx 2^{15}\cdot 2^{-(m-s_j)\cdot c}$ hesaplanır. Burada $c=\aLzCexp/2^{\aLzFexp}=\aLzUnit$; bu sabit Q ve K'nın tamsayı ölçeklerini, $1/\sqrt{8}$'i ve $\log_2 e$'yi bir arada içerir ve derleyiciden gelir. $2^{-x}$'in tam kısmı bir sağa kaydırma, kesirli kısmı 256 satırlık tablodan okunur. İkinci büyük skorlu konum \aLzSecPos{} için:
+\begin{itemize}[itemsep=1pt]
+  \item $m-s=\aLzSecD$ ve $u=\aLzSecD\cdot\aLzCexp=\aLzSecU$;
+  \item tam kısım $n=u\gg\aLzFexp=\aLzSecN$, tablo adresi $k=(u\gg18)\,\&\,255=\aLzSecK$;
+  \item $e=\text{tablo}[\aLzSecK]\gg\aLzSecN=\aLzSecE$ (tam değer $\aLzSecExact$).
+\end{itemize}
+
+\textbf{Adım 4: topla ve tek bölme.} $E=\sum_j e_j=\aLzE$. Tek bir bölme yapılır: $R=\lfloor 2^{32}/E\rfloor=\aLzR$. Her ağırlık $e_j/E$'dir.
+
+\textbf{Adım 5: içerikleri karıştır.} $y=\big(\sum_j e_j\,v_j\big)\cdot R\gg 32$. Sonuç bu kafanın çıkışı (8 sayı): (\aLzY). Dört kafanın çıkışı yan yana konur (32 sayı, tampon B).
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}rrlrrrr@{}}
+\toprule
+\thead{konum} & \thead{adım} & \thead{token} & \thead{skor $s_j$} & \thead{$m-s_j$} & \thead{$e_j$} & \thead{ağırlık \%} \\ \midrule
+\tabinput{gen/tab_attn_l0h0.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Katman 0, kafa 0: en çok ağırlık alan 8 anahtar (64 anahtardan). İlk 8 toplam ağırlığın \%\aLzTop'sini alıyor.}
+\label{tab:attn0}
+\end{table}
+
+\textbf{Ne görüyoruz?} En büyük ağırlık konum \aLzTopPos'ya gidiyor: 37. adımın gerilim tokenı \aLzBtok, yani B'de bataryanın yük altında çöktüğü an. A senaryosunda aynı konumda \aLzAsame{} var ve aynı kafa ona yalnız \%\aLzAwSame{} ağırlık veriyor. Model karar verirken, iki senaryoyu ayıran tokena kendiliğinden bakıyor. Bunu kimse ona söylemedi; eğitimde öğrendi.
+
+\textbf{Float model ne diyor?} Aynı kafa, aynı konum: float modelde ağırlık \%\aLzFloatTop, INT8 donanımda \%\aLzIntTop. 64 ağırlığın hiçbiri \%\aLzMaxDiff'ten fazla farklı değil.
+
+\begin{fpga}
+ATTN birimi: (i) KV cache'ten her çevrimde bir K sözcüğü (8 bayt) okunur, 8 çarpıcıyla skor hesaplanır, \texttt{sbuf}'a yazılır ve en büyüğü takip edilir. (ii) \texttt{sbuf} tekrar okunur, $e^x$ tablosundan $e_j$ bulunur, $E$ biriktirilir. (iii) Tek bir bölme (yaklaşık 19 çevrim). (iv) \texttt{vmem}'den V okunur, $\sum e_jv_j$ 8 şeritte biriktirilir, $R$ ile çarpılır. Kafa başına $2\cdot64+30=\attnHeadCyc$ çevrim; 4 kafa \attnCyc{} çevrim.
+\end{fpga}
+
+\komut{9}{GEMV}{\texttt{radd} modu: $W_o$ ve residual}
+\begin{sezgi}
+Attention'ın bulduğunu $W_o$ ile karıştırıp eski vektörün \emph{üstüne ekle} (residual). Eski bilgi silinmez, yenisi üzerine konur.
+\end{sezgi}
+$R\leftarrow R+W_o\,y$ (INT16, doyumlu toplama). İlk 6 eleman:
+\begin{center}\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\tabinput{gen/tab_resid.tex}
+\end{tabular}
+\end{center}
+Toplama ayrı bir komut değildir: GEMV'nin \texttt{radd} modu sonucu doğrudan $R$'ye ekler.
+
+\komut{10–14}{NORM, GEMV, GEMV, MUL, GEMV}{MLP (SwiGLU)}
+\begin{sezgi}
+Attention ``başka tokenlardan bilgi topla'' adımıydı. MLP ise ``topladığını kendi başına düşün'' adımı: 168 tane ``özellik dedektörü''. Her dedektör iki yoldan bakar: biri açma-kapama kapısı (SiLU), diğeri değer. İkisinin çarpımı alınır.
+\end{sezgi}
+\begin{enumerate}[itemsep=1pt]
+  \item Yine RMSNorm.
+  \item $f=\mathrm{SiLU}(W_1a)$: 168 çıkış. SiLU ayrı bir hesap değildir; GEMV'nin INT8 çıkışı 256 satırlık bir tablonun adresidir (\texttt{lut} modu).
+  \item $g=W_3a$ (168 çıkış).
+  \item $h=f\odot g$ (eleman eleman çarpım, yeniden ölçekle).
+  \item $R\leftarrow R+W_2h$.
+\end{enumerate}
+Örnek, en büyük çıkışlı gizli birim $j=\mlpJ$:
+\begin{itemize}[itemsep=1pt]
+  \item $W_1$ satırının çıkışı $\mlpPre$; tablonun $\mlpPre+128=\mlpLutAddr$. satırı $f=\mlpF$ (SiLU);
+  \item $g=\mlpG$;
+  \item $h=(\mlpF\cdot\mlpG\cdot\mlpMz+2^{21})\gg\mlpSh=\mlpOut$.
+\end{itemize}
+168 birimin \mlpZero'u bu tokenda tam sıfır.
+
+\subsection{Katman 1}
+
+\komut{15–28}{1–14 ile aynı}{ikinci katman}
+Komutlar birebir aynı; yalnız ağırlıklar ve KV cache bölgesi (katman 1, adresler 512–1023) farklı. Burada en ilginç olan yine attention.
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}rrlrrrr@{}}
+\toprule
+\thead{konum} & \thead{adım} & \thead{token} & \thead{skor $s_j$} & \thead{$m-s_j$} & \thead{$e_j$} & \thead{ağırlık \%} \\ \midrule
+\tabinput{gen/tab_attn_l1.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Katman 1, kafa \aLoHead{} (KV kafası \aLoKv): en çok ağırlık alan 8 anahtar. İlk üçü toplam ağırlığın \%\aLoTopThree'ını alıyor.}
+\label{tab:attn1}
+\end{table}
+
+\textbf{Garip bir şey var:} bu kafa en çok 42. ve 43. adımların \texttt{V7} tokenlarına bakıyor (Tablo~\ref{tab:attn1}). Oysa bu tokenlar A'da da B'de de aynı! Peki fark nereden geliyor?
+\begin{itemize}[itemsep=1pt]
+  \item Katman 1'in K/V'leri ham tokenlardan değil, \emph{katman 0'ın çıktısından} hesaplanır.
+  \item 42. adımın \texttt{V7} tokenı (konum 211), katman 0'da kendi 64 tokenlık penceresinde (konum 148–211) 37.–39. adımları gördü ve onları özetledi.
+  \item Yani katman 0 bilgiyi ``geçmişten şimdiye doğru'' bir basamak taşıdı, katman 1 onu oradan okudu.
+\end{itemize}
+İki katmanın birlikte 127 tokena bakabilmesinin sebebi budur: $64+64-1=127$.
+
+\subsection{Çıkış ve karar}
+
+\komut{29–30}{NORM, GEMV}{\texttt{logit} modu: son norm ve 64 logit}
+\begin{sezgi}
+Son vektörü, sözlükteki 64 tokenın her biri için bir puana çevir. Biz yalnız ilk 4'üne (eylem tokenları) bakarız; en büyük puanlı eylem modelin önerisidir.
+\end{sezgi}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}rlrrrrrr@{}}
+\toprule
+& & \multicolumn{4}{c}{\thead{B (\templB)}} & \multicolumn{2}{c}{\thead{A (\templA)}} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-8}
+\thead{id} & \thead{eylem} & \thead{logit (INT16)} & \thead{gerçek} & \thead{INT8 \%} & \thead{float \%} & \thead{logit} & \thead{INT8 \%} \\ \midrule
+\tabinput{gen/tab_logits.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Karar tokenında 4 eylem logiti. Gerçek değer $=$ INT16 $\times\,\sLogit$. Yüzde, 4 eylem üzerinden softmax (yalnız açıklama için; kart softmax yapmaz, en büyüğü seçer).}
+\label{tab:logit}
+\end{table}
+
+Kart yalnız en büyüğünü seçer: B için \actB, A için \actA. İkisi de doğru. Son 8 adımı aynı olan iki senaryoda iki farklı ve doğru karar çıktı: model geçmişi kullandı. Eşitlik olursa daha ağır eylem seçilir (\dosya{dec\_action\_select}).
+
+% ======================================================================
+\section{Guard ve eylem}\label{sec:guard}
+
+\begin{sezgi}
+Model ne derse desin, kesin kurallar önce gelir. Guard bir emniyet kemeridir: gerilim çok düşükse ya da sıcaklık çok yüksekse modeli dinlemez, güvenli moda geçer. Model zamanında cevap vermezse de varsayılan bir eylem uygular.
+\end{sezgi}
+
+\begin{itemize}[itemsep=1pt]
+  \item \textbf{Ölçümler:} gerilim \gV{} (\gVr) $>$ alt sınır \gVlow~mV; akım \gI{} (\gIr) $<$ üst sınır \gIhigh~mA; sıcaklık \gT{} (\gTr) $<$ \gThigh~°C.
+  \item \textbf{Durum:} sınır aşımı yok, yer komutu yok, geçersiz ölçüm yok, model zamanında cevap verdi.
+  \item \textbf{Sonuç:} öneri \actB{} olduğu gibi uygulanır (gerekçe kodu \texttt{\gReason}). Mod \gMode'dan \gModeAfter'ye geçer.
+\end{itemize}
+
+Uygulanan eylem bir sonraki adımda konum \actPos'da \actTok{} tokenı olarak modele geri girer. Model kendi önerisini değil, sistemin gerçekte ne yaptığını görür.
+
+\begin{fpga}
+Guard (\dosya{rtl/decision/dec\_guard.sv}) yalnız \guardLut{} LUT ve \guardFf{} FF'dir; kararı kombinasyonel mantıkla tek çevrimde verir. Bekçi zamanlayıcısı \wdtCyc{} çevrim (\wdtMs~ms) sayar; motor bu sürede cevap vermezse varsayılan eylem uygulanır.
+\end{fpga}
+
+% ======================================================================
+\section{Zaman: kaç çevrim sürdü?}\label{sec:zaman}
+
+\begin{table}[htbp]\centering\scriptsize
+\begin{tabular}{@{}rlll r@{}}
+\toprule
+\thead{pc} & \thead{komut} & \thead{matris} & \thead{veri yolu} & \thead{çevrim} \\ \midrule
+\tabinput{gen/tab_cycles.tex}
+\midrule
+& \multicolumn{3}{l}{komut getirme/çözme ve başlat/bitti el sıkışması} & $\cycFetch$ \\
+& \multicolumn{3}{l}{\textbf{bu token (konum \decPos) toplam}} & $\mathbf{\cycTok}$ \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Karar tokenının komut başına çevrimi (çevrim modeli, \dosya{sw/zoo/perf\_model.py}; RTL ölçümüyle aynı). Zamanın \%\cycGemvPct'si matris çarpımlarında, \%\cycAttnPct'si attention'da.}
+\label{tab:cyc}
+\end{table}
+
+\begin{itemize}[itemsep=1pt]
+  \item \textbf{Bir token:} \cycTok{} çevrim. Pencere dolduktan sonra (konum $\ge63$) her token bu kadar sürer; dizinin başında daha kısadır (en az \cycTokMin).
+  \item \textbf{Bir karar:} 4 token (\texttt{V I T MODE}) ve 10 çevrimlik el sıkışma, toplam \cycDec{} çevrim. 25~MHz'de (40~ns/çevrim) \usDec~µs $=\msDec$~ms.
+  \item \textbf{Sınır:} bekçi süresi \wdtMs~ms. Model 8 kat hızlı.
+\end{itemize}
+
+\begin{defter}
+Sayfa 8: ``1 token $=$ 31 komut $=$ \cycTok{} çevrim; 1 karar $=$ 4 token $=$ \cycDec{} çevrim $=\msDec$~ms $<$ \wdtMs~ms''. Zamanın üçte ikisi matris çarpımında.
+\end{defter}
+
+% ======================================================================
+\section{Bu sayılar gerçekten FPGA'nin sayıları mı?}\label{sec:rtl}
+
+Evet. Üç bağımsız gerçekleme aynı sayıları üretiyor:
+\begin{enumerate}[itemsep=1pt]
+  \item \textbf{Python tamsayı referansı} (\dosya{quant.py:IntRunner}). Bu belgedeki ara değerler bundan; betik her tokenda kendi hesabının IntRunner'la bit bit aynı olduğunu denetler.
+  \item \textbf{C yorumlayıcısı} (\dosya{sw/c/zoo\_run.c}).
+  \item \textbf{RTL} (\dosya{rtl/zoo/zoo\_core.sv}, Verilator benzetimi).
+\end{enumerate}
+Bu örneğin iki senaryosu (\rtlTokens{} token) üçünde de koşturuldu: \rtlLogits{} logitin hepsi aynı, hata \rtlErrors. RTL'de ölçülen token başına çevrim \rtlCycMin–\rtlCycMax{}, çevrim modeliyle aynı.
+
+Genel doğrulama da var. Donmuş \dvModels{} modelin (3 LM, 3 GRU) her biri üç gerçeklemede aynı; örneğin \texttt{lm\_s0} için \dvTokens{} token ve \dvLogits{} logit, hata 0. Kart tasarımı 25~MHz'de yerleşiyor (LM kartı Fmax \fmaxLm~MHz). Sentezlenmiş netlist'in kapı düzeyi benzetiminde \netScen{} senaryonun \netMatched'ü doğru.
+
+% ======================================================================
+\section{Eğitim (training)}\label{sec:egitim}
+
+\begin{sezgi}
+Modele binlerce benzetim senaryosu okuttuk. Her karar anında ``doğru eylem buydu'' dedik. Model yanıldıkça ağırlıklarını küçük adımlarla düzeltti. Eğitim bilgisayarda (PyTorch) yapıldı; FPGA yalnız eğitilmiş modeli çalıştırır.
+\end{sezgi}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}>{\raggedright}p{4.0cm}>{\raggedright\arraybackslash}p{10.2cm}@{}}
+\toprule
+\thead{Ne} & \thead{Değer} \\ \midrule
+Veri & \trEpisodes{} benzetim senaryosu (\trStepsMin–\trStepsMax{} adım), \trLabels{} karar etiketi (senaryo başına ort. \trPerEp) \\
+Etiket nasıl bulundu & Her adımda benzetim 4 kez kopyalanır, her kopyada başka eylem uygulanıp \labH{} adım ileri koşturulur; güvenlik ihlali, karşılanmayan arıza gereği ve gereksiz hizmet kaybı sırayla karşılaştırılır; en iyi eylem etikettir (\dosya{labeler.py}) \\
+Girdi & Senaryonun bütün token dizisi (\texttt{BOS V I T MODE ACT V I T …}) \\
+Kayıp & Yalnız \texttt{MODE} konumlarında, 4 eylem logiti üzerinde cross-entropy (başlangıçta $\approx\ln4=\trLnFour$; ilk ölçüm \trLossFirst, son \trLossLast) \\
+Optimizasyon & AdamW ($\beta=(\trBetas)$, weight decay \trWd), öğrenme oranı \trLr, \trWarm{} adım ısınma, sonra kosinüsle $1/30$'una iner, gradyan kırpma \trClip \\
+Uzunluk & \trSteps{} adım $\times$ \trBatch{} senaryo $=$ \trSeen{} senaryo okuması \\
+Donanım, süre & \trDevice, \trMin{} dakika (\texttt{lm\_s0}); 3 tohum (0, 1, 2) \\
+Sonuç (doğrulama) & senaryo doğruluğu \trAcc, çift doğruluğu \trPair \\
+INT8'e geçiş & \calN{} eğitim senaryosuyla ölçek kalibrasyonu; INT8 ile float, \qN{} doğrulama senaryosunun \%\qAgree'inde aynı karar \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Eğitim. Kaynak: \dosya{sw/decision/train\_policy.py}, \dosya{model/decision/frozen\_v1/lm\_s0.json}, \dosya{mem/decision/lm\_s0/export.json}. Test bölümü hiç kullanılmadı.}
+\label{tab:egitim}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}lr@{}}
+\toprule
+\thead{Parça} & \thead{Parametre} \\ \midrule
+\tabinput{gen/tab_params.tex}
+\bottomrule
+\end{tabular}
+\captionof{table}{Parametre sayımı (\texttt{lm\_s0}). Çıkış katmanı embedding'le aynı matrisi kullanır, bu yüzden ayrıca sayılmaz. INT8 görüntüde yeniden ölçekleme sabitleriyle birlikte \nInt{} sayı var.}
+\label{tab:param}
+\end{table}
+
+\textbf{Neden karar konumunda kayıp?} Model bir dil modeli: her konumda ``sıradaki token'' için 64 puan üretir. Bizi yalnız \texttt{MODE}'dan sonraki token (eylem) ilgilendiriyor. Bu yüzden kaybı yalnız orada ve yalnız 4 eylem üzerinde hesaplıyoruz. Diğer konumlar kayba girmez, ama attention üzerinden karar konumlarına bilgi taşırlar.
+
+% ======================================================================
+\section{Her adımda ne yaptım? (mühendislik hattı)}\label{sec:adimlar}
+
+\begin{table}[htbp]\centering\small
+\begin{tabular}{@{}r>{\raggedright}p{3.0cm}>{\raggedright}p{5.6cm}>{\raggedright\arraybackslash}p{5.0cm}@{}}
+\toprule
+& \thead{Adım} & \thead{Ne yaptım} & \thead{Nasıl kontrol ettim} \\ \midrule
+1 & Benzetim & Batarya, güneş paneli, yük; 3 arıza türü (aşırı akım, batarya kaybı, takılı sensör) (\dosya{sim.py}) & yönlendirilmiş testler, kapsam raporu (D2.6) \\
+2 & Tokenlaştırma & Her ölçümü kovalara ayırıp kelimeye çevirdim; adım başına 5 token (\dosya{tokenizer.py}) & Python ve RTL tokenlaştırıcısı aynı \\
+3 & Etiketleme & Karşı-olgusal ileri koşturma, kabul edilebilir eylem kümesi (\dosya{labeler.py}); eşlenik çiftler (\dosya{pairs.py}) & elle hesaplanmış örnekler (pytest) \\
+4 & Eğitim & PyTorch, 2 katmanlı transformer ve GRU, 3'er tohum (\dosya{train\_policy.py}) & doğrulama çift doğruluğu; kural tabanı $d$'lerin hepsinde 0 (kontrol) \\
+5 & Derleme & PyTorch modelini 31 komutluk programa çevirdim (\dosya{sw/zoo/ir.py}) & float yorumlayıcı PyTorch ile aynı \\
+6 & Nicemleme & INT8 ağırlık/aktivasyon, tamsayı norm, $e^x$ tablosu, RoPE Q1.14 (\dosya{quant.py}) & float–INT8 karar uyuşması \%\qAgree \\
+7 & Bit-exact referans & \texttt{IntRunner}: donanımın ``altın modeli'' & C ve RTL ile \dvLogits{} logitte aynı \\
+8 & Bellek görüntüleri & program, ağırlık, tablo ROM dosyaları (\dosya{export\_hw.py}) & dışa aktarma hash'i donduruldu (M3) \\
+9 & RTL & motor (\dosya{zoo\_core.sv}), tokenlaştırıcı, guard, karar tepesi, kart tepesi (\dosya{rtl/decision}) & Verilator + Icarus (4 durumlu, X denetimi), birim testleri \\
+10 & Kart & 25~MHz MMCM, düğme, LED, kendi kendini sınama; yerleştirme (Yosys + nextpnr) & Fmax \fmaxLm~MHz; netlist benzetiminde \netMatched/\netScen{} \\
+\bottomrule
+\end{tabular}
+\captionof{table}{Mühendislik hattı. Her adımın çıktısı bir sonrakinin girdisi; her adımın kendi kontrolü var.}
+\label{tab:adimlar}
+\end{table}
+
+% ======================================================================
+\section{Deftere yazma planı}\label{sec:plan}
+
+\begin{enumerate}[itemsep=3pt]
+  \item \textbf{Sayfa 1, resmin tamamı:} Şekil~\ref{fig:resim}'yi çiz. ``1 adım $=$ 5 token, 1 token $=$ 31 komut, 1 karar $=$ 4 token''.
+  \item \textbf{Sayfa 2, örnek:} Tablo~\ref{tab:story}'nin V ve I sütunları. A'da hep \texttt{V7}, B'de \texttt{V5}$\to$\texttt{V8}. ``Son 8 adım aynı, doğru eylemler farklı.''
+  \item \textbf{Sayfa 3, bellek haritası:} Şekil~\ref{fig:bellek}. KV cache ve \texttt{sbuf}'u işaretle. \textbf{``Attention'ı nerede tutuyoruz''} sorusunun cevabı bu sayfa.
+  \item \textbf{Sayfa 4, embedding ve norm:} token id \embId{} $\to$ tablo satırı $\to$ RMSNorm. Bir eleman: $32\cdot\normXz/\normRmsInt\approx\normOutzExact\to\normOutz$.
+  \item \textbf{Sayfa 5, bir matris çarpımı:} $q_0$'ın ilk 4 terimi \qFour{} $\dots$ toplam \qAcc, $\times\qMz\gg\qSh=\qOut$. ``Diğer 31 çıkış aynı yolla, 8 şerit paralel.''
+  \item \textbf{Sayfa 6, attention (en önemli sayfa):} Q, K, V'nin anlamı; skor $=$ çarpım; max çıkar; $e^x$ tablosu; topla; tek bölme; karıştır. Tablo~\ref{tab:attn0}'nin ilk 3 satırı ve ``en çok 37. adımın \texttt{V5}'ine bakıyor; A'da aynı yere \%\aLzAwSame''.
+  \item \textbf{Sayfa 7, residual, MLP, katman 1:} $R\leftarrow R+\dots$; SwiGLU tek birim; katman 1'in 42/43. adımlara bakması ve ``bilgiyi katman 0 taşıdı''.
+  \item \textbf{Sayfa 8, karar ve zaman:} 4 logit (Tablo~\ref{tab:logit}), argmax, guard kontrolü, \actTok{} geri döner; \cycDec{} çevrim $=\msDec$~ms.
+  \item \textbf{Sayfa 9, eğitim ve layer:} Tablo~\ref{tab:egitim}'nin özeti, 2 katman, \nParams{} parametre.
+\end{enumerate}
+
+\begin{uyari}
+\textbf{Dikkat edilecek üç ifade.}
+\begin{itemize}[itemsep=1pt]
+  \item ``Kartta koştu'' değil, ``kartın sentezlenmiş devresinin benzetiminde koştu'' de. Fiziksel kart ölçümü henüz yapılmadı.
+  \item ``Doğrulama kümesinde'' de; test kümesi danışman onayından sonra bir kez açılacak.
+  \item Attention ağırlığı tek başına açıklama değildir. ``Model bu tokena bakıyor'' de, ``kararı bu token yüzünden verdi'' deme.
+\end{itemize}
+\end{uyari}
+
+\end{document}
