@@ -1,0 +1,853 @@
+{
+ "story": [
+  {
+   "step": 34,
+   "A": [
+    "V7",
+    "I7",
+    "ACT_NORMAL"
+   ],
+   "B": [
+    "V7",
+    "I7",
+    "ACT_NORMAL"
+   ],
+   "differ": false
+  },
+  {
+   "step": 35,
+   "A": [
+    "V7",
+    "I7",
+    "ACT_NORMAL"
+   ],
+   "B": [
+    "V6",
+    "I7",
+    "ACT_NORMAL"
+   ],
+   "differ": true
+  },
+  {
+   "step": 36,
+   "A": [
+    "V7",
+    "I7",
+    "ACT_NORMAL"
+   ],
+   "B": [
+    "V5",
+    "I7",
+    "ACT_NORMAL"
+   ],
+   "differ": true
+  },
+  {
+   "step": 37,
+   "A": [
+    "V7",
+    "I7",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V5",
+    "I7",
+    "ACT_YUKU_KAPAT"
+   ],
+   "differ": true
+  },
+  {
+   "step": 38,
+   "A": [
+    "V7",
+    "I1",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V8",
+    "I1",
+    "ACT_YUKU_KAPAT"
+   ],
+   "differ": true
+  },
+  {
+   "step": 39,
+   "A": [
+    "V7",
+    "I1",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V8",
+    "I1",
+    "ACT_YUKU_KAPAT"
+   ],
+   "differ": true
+  },
+  {
+   "step": 40,
+   "A": [
+    "V7",
+    "I1",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "ACT_YUKU_KAPAT"
+   ],
+   "differ": false
+  },
+  {
+   "step": 41,
+   "A": [
+    "V7",
+    "I1",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "ACT_YUKU_KAPAT"
+   ],
+   "differ": false
+  }
+ ],
+ "story_full": [
+  {
+   "step": 34,
+   "A": [
+    "V7",
+    "I7",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_NORMAL"
+   ],
+   "B": [
+    "V7",
+    "I7",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_NORMAL"
+   ]
+  },
+  {
+   "step": 35,
+   "A": [
+    "V7",
+    "I7",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_NORMAL"
+   ],
+   "B": [
+    "V6",
+    "I7",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_NORMAL"
+   ]
+  },
+  {
+   "step": 36,
+   "A": [
+    "V7",
+    "I7",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_NORMAL"
+   ],
+   "B": [
+    "V5",
+    "I7",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_NORMAL"
+   ]
+  },
+  {
+   "step": 37,
+   "A": [
+    "V7",
+    "I7",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V5",
+    "I7",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 38,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V8",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 39,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V8",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 40,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 41,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 42,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 43,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 44,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 45,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 46,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL",
+    "ACT_YUKU_KAPAT"
+   ]
+  },
+  {
+   "step": 47,
+   "A": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL"
+   ],
+   "B": [
+    "V7",
+    "I1",
+    "T3",
+    "MODE_NORMAL"
+   ]
+  }
+ ],
+ "tab_attn_l0h0": [
+  {
+   "pos": 186,
+   "step": 37,
+   "tok": "V5",
+   "s": 3936,
+   "e": 32768,
+   "w": 0.07243676041797921
+  },
+  {
+   "pos": 237,
+   "step": 47,
+   "tok": "I1",
+   "s": 3750,
+   "e": 30048,
+   "w": 0.06642394339109617
+  },
+  {
+   "pos": 185,
+   "step": 36,
+   "tok": "ACT_NORMAL",
+   "s": 3354,
+   "e": 24928,
+   "w": 0.05510569957578692
+  },
+  {
+   "pos": 232,
+   "step": 46,
+   "tok": "I1",
+   "s": 3224,
+   "e": 23423,
+   "w": 0.051778754860544646
+  },
+  {
+   "pos": 236,
+   "step": 47,
+   "tok": "V7",
+   "s": 3179,
+   "e": 22921,
+   "w": 0.050669036423965495
+  },
+  {
+   "pos": 227,
+   "step": 45,
+   "tok": "I1",
+   "s": 2995,
+   "e": 21019,
+   "w": 0.046464485694137726
+  },
+  {
+   "pos": 226,
+   "step": 45,
+   "tok": "V7",
+   "s": 2670,
+   "e": 18013,
+   "w": 0.0398194386416339
+  },
+  {
+   "pos": 231,
+   "step": 46,
+   "tok": "V7",
+   "s": 2657,
+   "e": 17915,
+   "w": 0.039602800381106494
+  }
+ ],
+ "tab_attn_l1": [
+  {
+   "pos": 211,
+   "step": 42,
+   "tok": "V7",
+   "s": 11554,
+   "e": 32768,
+   "w": 0.31498303390335575
+  },
+  {
+   "pos": 216,
+   "step": 43,
+   "tok": "V7",
+   "s": 10896,
+   "e": 25751,
+   "w": 0.24753198565812115
+  },
+  {
+   "pos": 186,
+   "step": 37,
+   "tok": "V5",
+   "s": 7907,
+   "e": 8578,
+   "w": 0.08245619094308428
+  },
+  {
+   "pos": 236,
+   "step": 47,
+   "tok": "V7",
+   "s": 7174,
+   "e": 6543,
+   "w": 0.06289471407561208
+  },
+  {
+   "pos": 177,
+   "step": 35,
+   "tok": "I7",
+   "s": 6206,
+   "e": 4577,
+   "w": 0.043996501042958346
+  },
+  {
+   "pos": 201,
+   "step": 40,
+   "tok": "V7",
+   "s": 4974,
+   "e": 2912,
+   "w": 0.02799165633320837
+  },
+  {
+   "pos": 181,
+   "step": 36,
+   "tok": "V5",
+   "s": 4484,
+   "e": 2428,
+   "w": 0.023339196970133903
+  },
+  {
+   "pos": 196,
+   "step": 39,
+   "tok": "V8",
+   "s": 3100,
+   "e": 1459,
+   "w": 0.01402466572463977
+  }
+ ],
+ "logits": {
+  "actions": [
+   "NORMAL",
+   "YUKU_KAPAT",
+   "KISITLI_MOD",
+   "GUVENLI_MOD"
+  ],
+  "B": [
+   -5817,
+   -2623,
+   -2311,
+   11586
+  ],
+  "A": [
+   -4171,
+   -3824,
+   8352,
+   -2828
+  ],
+  "pB_int": [
+   2.623577549843115e-05,
+   0.00018181822899848767,
+   0.00021966653688265184,
+   0.9995722794586205
+  ],
+  "pB_float": [
+   2.7721529477275908e-05,
+   0.00019473001884762198,
+   0.00021589560492429882,
+   0.999561607837677
+  ],
+  "pA_int": [
+   0.0005042402345864679,
+   0.0006222671612356118,
+   0.9977354726508527,
+   0.0011380199533251284
+  ],
+  "s_logit": 0.0006061000281292851
+ },
+ "instr": [
+  {
+   "pc": 0,
+   "op": "EMB16",
+   "lin": "",
+   "mode": "",
+   "cycles": 34
+  },
+  {
+   "pc": 1,
+   "op": "NORM",
+   "lin": "",
+   "mode": "",
+   "cycles": 137
+  },
+  {
+   "pc": 2,
+   "op": "GEMV",
+   "lin": "l0.q",
+   "mode": "o8",
+   "cycles": 141
+  },
+  {
+   "pc": 3,
+   "op": "GEMV",
+   "lin": "l0.k",
+   "mode": "o8",
+   "cycles": 77
+  },
+  {
+   "pc": 4,
+   "op": "GEMV",
+   "lin": "l0.v",
+   "mode": "o8",
+   "cycles": 77
+  },
+  {
+   "pc": 5,
+   "op": "ROPE",
+   "lin": "",
+   "mode": "",
+   "cycles": 56
+  },
+  {
+   "pc": 6,
+   "op": "ROPE",
+   "lin": "",
+   "mode": "",
+   "cycles": 28
+  },
+  {
+   "pc": 7,
+   "op": "KVSTORE",
+   "lin": "",
+   "mode": "",
+   "cycles": 2
+  },
+  {
+   "pc": 8,
+   "op": "ATTN",
+   "lin": "",
+   "mode": "",
+   "cycles": 632
+  },
+  {
+   "pc": 9,
+   "op": "GEMV",
+   "lin": "l0.wo",
+   "mode": "radd",
+   "cycles": 141
+  },
+  {
+   "pc": 10,
+   "op": "NORM",
+   "lin": "",
+   "mode": "",
+   "cycles": 137
+  },
+  {
+   "pc": 11,
+   "op": "GEMV",
+   "lin": "l0.w1",
+   "mode": "lut",
+   "cycles": 686
+  },
+  {
+   "pc": 12,
+   "op": "GEMV",
+   "lin": "l0.w3",
+   "mode": "o8",
+   "cycles": 685
+  },
+  {
+   "pc": 13,
+   "op": "MUL",
+   "lin": "",
+   "mode": "",
+   "cycles": 171
+  },
+  {
+   "pc": 14,
+   "op": "GEMV",
+   "lin": "l0.w2",
+   "mode": "radd",
+   "cycles": 685
+  },
+  {
+   "pc": 15,
+   "op": "NORM",
+   "lin": "",
+   "mode": "",
+   "cycles": 137
+  },
+  {
+   "pc": 16,
+   "op": "GEMV",
+   "lin": "l1.q",
+   "mode": "o8",
+   "cycles": 141
+  },
+  {
+   "pc": 17,
+   "op": "GEMV",
+   "lin": "l1.k",
+   "mode": "o8",
+   "cycles": 77
+  },
+  {
+   "pc": 18,
+   "op": "GEMV",
+   "lin": "l1.v",
+   "mode": "o8",
+   "cycles": 77
+  },
+  {
+   "pc": 19,
+   "op": "ROPE",
+   "lin": "",
+   "mode": "",
+   "cycles": 56
+  },
+  {
+   "pc": 20,
+   "op": "ROPE",
+   "lin": "",
+   "mode": "",
+   "cycles": 28
+  },
+  {
+   "pc": 21,
+   "op": "KVSTORE",
+   "lin": "",
+   "mode": "",
+   "cycles": 2
+  },
+  {
+   "pc": 22,
+   "op": "ATTN",
+   "lin": "",
+   "mode": "",
+   "cycles": 632
+  },
+  {
+   "pc": 23,
+   "op": "GEMV",
+   "lin": "l1.wo",
+   "mode": "radd",
+   "cycles": 141
+  },
+  {
+   "pc": 24,
+   "op": "NORM",
+   "lin": "",
+   "mode": "",
+   "cycles": 137
+  },
+  {
+   "pc": 25,
+   "op": "GEMV",
+   "lin": "l1.w1",
+   "mode": "lut",
+   "cycles": 686
+  },
+  {
+   "pc": 26,
+   "op": "GEMV",
+   "lin": "l1.w3",
+   "mode": "o8",
+   "cycles": 685
+  },
+  {
+   "pc": 27,
+   "op": "MUL",
+   "lin": "",
+   "mode": "",
+   "cycles": 171
+  },
+  {
+   "pc": 28,
+   "op": "GEMV",
+   "lin": "l1.w2",
+   "mode": "radd",
+   "cycles": 685
+  },
+  {
+   "pc": 29,
+   "op": "NORM",
+   "lin": "",
+   "mode": "",
+   "cycles": 137
+  },
+  {
+   "pc": 30,
+   "op": "GEMV",
+   "lin": "head",
+   "mode": "logit",
+   "cycles": 269
+  }
+ ],
+ "pair": 10,
+ "t0": 47,
+ "pos": 239,
+ "diff_step": 39,
+ "same_tail": 39,
+ "onset_B": 35,
+ "d": 8,
+ "act": {
+  "A": "KISITLI_MOD",
+  "B": "GUVENLI_MOD"
+ },
+ "acc": {
+  "A": [
+   "KISITLI_MOD"
+  ],
+  "B": [
+   "GUVENLI_MOD"
+  ]
+ },
+ "guard": {
+  "applied": "GUVENLI_MOD",
+  "reason": "OK",
+  "mode_before": "NORMAL",
+  "mode_after": "GUVENLI"
+ },
+ "a_same_pos_w": 0.0026673250375525218,
+ "b_top_w_int": 0.07243676041797921,
+ "b_top_w_float": 0.07613831013441086,
+ "attn_max_diff": 0.0037015497164316485,
+ "l1_head": 2,
+ "l1_kv": 1,
+ "cycles": {
+  "token": 7817,
+  "decision": 31278,
+  "breakdown": {
+   "FETCH": 65,
+   "IO": 2,
+   "EMB16": 34,
+   "NORM": 685,
+   "GEMV": 5253,
+   "ROPE": 168,
+   "KVSTORE": 4,
+   "ATTN": 1264,
+   "MUL": 342
+  },
+  "token_min": 6809,
+  "wdt": 250000
+ },
+ "mem": {
+  "bram": {
+   "kmem": {
+    "RAMB36E1": 2
+   },
+   "sbuf": {
+    "RAMB18E1": 1
+   },
+   "u_p": {
+    "RAMB36E1": 1
+   },
+   "u_t": {
+    "RAMB36E1": 2
+   },
+   "u_w": {
+    "RAMB36E1": 9
+   },
+   "vmem": {
+    "RAMB36E1": 2
+   },
+   "rom": {
+    "RAMB36E1": 2
+   }
+  },
+  "lutram": {
+   "hist": 12,
+   "lmem": 6,
+   "rmem": 3,
+   "vrf": 192
+  },
+  "kdep": 1024,
+  "w_depth": 5056,
+  "nbuf": 11
+ },
+ "model": {
+  "params": 40608,
+  "layers": 2,
+  "d": 32,
+  "q_heads": 4,
+  "kv_heads": 2,
+  "head_dim": 8,
+  "hidden": 168,
+  "window": 64,
+  "instr": 31
+ },
+ "rtl": {
+  "c": {
+   "steps": 480,
+   "errors": 0,
+   "us_per_token": 5
+  },
+  "rtl": {
+   "steps": 480,
+   "bad_steps": 0,
+   "errors": 0,
+   "avg_cycles": 7682,
+   "min_cycles": 6809,
+   "max_cycles": 7817
+  },
+  "tokens": 480
+ }
+}

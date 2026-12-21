@@ -36,6 +36,7 @@ from train_policy import load_val  # noqa: E402
 GEN = os.path.join(HERE, "gen")
 NAMES = tok_names()
 MACROS = {}
+DECK = {}          # ham sayılar -> gen/defter.json (sunum betiği okur)
 
 
 # ----------------------------------------------------------------------------- biçim
@@ -368,7 +369,7 @@ def main():
         if k != t0:
             lines.append("\\midrule")
     write("tab_tokens", "\n".join(lines))
-    ks = t0 - meta[ja]["d"]
+    ks = ks0 = t0 - meta[ja]["d"]
     lines = []
     for p in range(1 + 5 * ks, 6 + 5 * ks):
         a, b = int(toksA[p]), int(toksB[p])
@@ -389,12 +390,17 @@ def main():
     macro("onsetB", meta[jb]["params"]["f_onset"])
     # hikâye: farkın son adımları (A ve B; V, I, ACT)
     lines = []
+    DECK["story"] = []
     for k in range(ks - 5, ks + 3):
         ta, tb = toksA[1 + 5 * k:6 + 5 * k], toksB[1 + 5 * k:6 + 5 * k]
         mk = "" if np.array_equal(ta, tb) else "$\\bullet$"
+        DECK["story"].append({"step": k, "A": [tokname(ta[i]) for i in (0, 1, 4)],
+                              "B": [tokname(tb[i]) for i in (0, 1, 4)], "differ": not np.array_equal(ta, tb)})
         lines.append(f"{k} & {tt(tokname(ta[0]))} & {tt(tokname(ta[1]))} & {tt(tokname(ta[4]))} & "
                      f"{tt(tokname(tb[0]))} & {tt(tokname(tb[1]))} & {tt(tokname(tb[4]))} & {mk} \\\\")
     write("tab_story", "\n".join(lines))
+    DECK["story_full"] = [{"step": k, "A": [tokname(t) for t in toksA[1 + 5 * k:6 + 5 * k]],
+                           "B": [tokname(t) for t in toksB[1 + 5 * k:6 + 5 * k]]} for k in range(ks - 5, t0 + 1)]
 
     R = {r["i"]: r for r in main_rec}
     S_R = 2.0 ** -q.FR
@@ -509,9 +515,12 @@ def main():
         E = H["E"]
         order = np.argsort(-H["e"], kind="stable")[:topn]
         lines = []
+        DECK[name] = []
         for j in order:
             p = int(H["pos"][j])
             k_step = (p - 1) // 5
+            DECK[name].append({"pos": p, "step": k_step, "tok": tokname(main_toks[p]), "s": int(H["s"][j]),
+                               "e": int(H["e"][j]), "w": float(H["e"][j] / E)})
             lines.append(f"{p} & {k_step} & {tt(tokname(main_toks[p]))} & ${int(H['s'][j])}$ & ${int(H['m'] - H['s'][j])}$ & "
                          f"${int(H['e'][j])}$ & ${num(100 * H['e'][j] / E, 1)}$ \\\\")
         write(name, "\n".join(lines))
@@ -615,6 +624,8 @@ def main():
         rows.append(f"{k} & {tt(ACTIONS[k])} & ${int(LBd[k])}$ & ${num(LBd[k] * s_logit, 2)}$ & ${num(100 * piB[k], 1)}$ & "
                     f"${num(100 * pfB[k], 1)}$ & ${int(LAd[k])}$ & ${num(100 * piA[k], 1)}$ \\\\")
     write("tab_logits", "\n".join(rows))
+    DECK["logits"] = {"actions": list(ACTIONS), "B": [int(v) for v in LBd[:4]], "A": [int(v) for v in LAd[:4]],
+                      "pB_int": piB.tolist(), "pB_float": pfB.tolist(), "pA_int": piA.tolist(), "s_logit": float(s_logit)}
     aB, aA = decide(LBd[:4]), decide(LAd[:4])
     macro("actB", tt(ACTIONS[aB]))
     macro("actA", tt(ACTIONS[aA]))
@@ -680,6 +691,7 @@ def main():
         qo = q.ops[i]
         what = qo.get("lin", "") if o["op"] == "GEMV" else ""
         lines.append(f"{i} & {tt(o['op'])} & {tt(what)} & {where.get(o['op'], 'weights ROM, ' + qo.get('mode', ''))} & ${thou(c)}$ \\\\")
+        DECK.setdefault("instr", []).append({"pc": i, "op": o["op"], "lin": what, "mode": qo.get("mode", ""), "cycles": c})
     write("tab_cycles", "\n".join(lines))
     total, br = tok_total(pos)
     assert total == tot_instr + br["FETCH"] + br["IO"]
@@ -813,6 +825,24 @@ def main():
                 used.append(n)
     used.sort(key=lambda n: (n[0] != "V", int(n[1:])))
     macro("storyRanges", "; ".join(f"{tt(n)}: {bin_range(n)}" for n in used))
+
+    # ---------------- sunum için ham sayılar
+    DECK.update({
+        "pair": int(chosen // 2), "t0": int(t0), "pos": int(pos), "diff_step": int(t0 - meta[ja]["d"]),
+        "same_tail": int(pos - (5 + 5 * ks0)), "onset_B": int(meta[jb]["params"]["f_onset"]), "d": int(meta[ja]["d"]),
+        "act": {"A": ACTIONS[aA], "B": ACTIONS[aB]}, "acc": {"A": accA, "B": accB},
+        "guard": {"applied": ACTIONS[ga], "reason": ["OK", "FORCE", "LIM_VT", "LIM_I", "RESUME", "TIMEOUT", "INVALID",
+                                                     "DENY"][gr], "mode_before": MODES[mode], "mode_after": MODES[gm]},
+        "a_same_pos_w": float(HA["e"][jtop] / HA["E"]), "b_top_w_int": float(pi[jtop]), "b_top_w_float": float(pf[jtop]),
+        "attn_max_diff": float(np.abs(pf - pi).max()), "l1_head": int(h1), "l1_kv": int(H1["kv"]),
+        "cycles": {"token": int(total), "decision": int(dec), "breakdown": {k: int(v) for k, v in br.items()},
+                   "token_min": int(min(tok_total(t)[0] for t in range(pos + 1))), "wdt": int(CONTRACT["guard"]["watchdog_cycles_25MHz"])},
+        "mem": {"bram": bram, "lutram": lutram, "kdep": gp("KDEP"), "w_depth": gp("W_DEPTH"), "nbuf": gp("NBUF")},
+        "model": {"params": int(tot), "layers": 2, "d": 32, "q_heads": 4, "kv_heads": 2, "head_dim": 8, "hidden": 168,
+                  "window": int(W), "instr": len([o for o in prog if o["op"] != "END"])},
+        "rtl": (json.load(open(rp)) if os.path.exists(rp) else None),
+    })
+    json.dump(DECK, open(os.path.join(GEN, "defter.json"), "w"), indent=1, default=lambda o: o.tolist() if hasattr(o, "tolist") else int(o))
 
     with open(os.path.join(GEN, "sayilar.tex"), "w") as f:
         for k in sorted(MACROS):

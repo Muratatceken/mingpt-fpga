@@ -161,18 +161,18 @@
   },
   "gaps": {
    "missing_fraction": {
-    "p0": -0.021739130434782705,
+    "p0": 0.0,
     "p5": 0.0,
     "p25": 0.0,
     "p50": 0.0,
     "p75": 0.0,
     "p95": 0.0,
     "p100": 0.625,
-    "mean": 0.0037309183788002014,
+    "mean": 0.003682567079622622,
     "n": 2123
    },
-   "segments_with_gap": 42,
-   "missing_fraction_pooled": 0.0016086478804665516,
+   "segments_with_gap": 34,
+   "missing_fraction_pooled": 0.0015823305327289116,
    "gap_len_samples": {
     "p0": 2.0,
     "p5": 2.0,

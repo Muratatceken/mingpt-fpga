@@ -8,7 +8,9 @@ data/opssat_ad/ (not committed).  The same estimators are applied to both data s
   noise      sigma = 1.4826 * MAD(diff x) / sqrt(2) over consecutive samples only; divided by the channel's
              operating span (P1..P99 of all nominal values of that channel)  ->  noise-to-range ratio (NRR);
              nominal data only on both sides (OPSSAT-AD: segments without anomaly; ours: fault-free episodes)
-  gaps       missing fraction of a segment/episode = 1 - n / expected, and the length of every gap in samples
+  gaps       missing fraction of a segment/episode = samples absent inside gaps / expected samples on the nominal
+             grid (OPSSAT-AD has a few neighbours closer than one sampling period, so 1 - n/expected can go negative),
+             and the length of every gap in samples
   anomalies  OPSSAT-AD: duration of every anomalous segment; ours: how long the fault signature is present in an
              episode (OC latch intervals, BAT/SEN from onset to episode end, censored at N)
 
@@ -94,11 +96,13 @@ def opssat():
         if sg == 0.0:
             zero[s["ch"]] += 1
         nrr[s["ch"]].append(sg / span[s["ch"]])
-    miss, gaps = [], []
+    miss, gaps, n_miss, n_exp = [], [], 0, 0
     for s in seg.values():
         exp = int(round((s["t"][-1] - s["t"][0]) / s["sp"])) + 1
-        miss.append(1.0 - len(s["t"]) / exp)
-        gaps += [int(k - 1) for k in s["k"] if k > 1]
+        g_ = [int(k - 1) for k in s["k"] if k > 1]
+        miss.append(sum(g_) / exp)
+        gaps += g_
+        n_miss, n_exp = n_miss + sum(g_), n_exp + exp
     an = [s for s in seg.values() if s["an"]]
     dur_s = [float(s["t"][-1] - s["t"][0] + s["sp"]) for s in an]
     dur_n = [len(s["t"]) for s in an]
@@ -112,9 +116,7 @@ def opssat():
                                                   "zero_mad": zero[c]} for c in chans},
                   "pooled": q(pooled)},
         "gaps": {"missing_fraction": q(miss), "segments_with_gap": int(sum(m > 0 for m in miss)),
-                 "missing_fraction_pooled": float(1.0 - sum(len(s["t"]) for s in seg.values()) /
-                                                  sum(int(round((s["t"][-1] - s["t"][0]) / s["sp"])) + 1
-                                                      for s in seg.values())),
+                 "missing_fraction_pooled": n_miss / n_exp,
                  "gap_len_samples": q(gaps) if gaps else None, "n_gaps": len(gaps),
                  "single_sample_gaps": int(sum(g == 1 for g in gaps))},
         "anomaly": {"duration_s": q(dur_s), "duration_samples": q(dur_n),

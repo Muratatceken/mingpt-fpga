@@ -27,7 +27,7 @@
 
 ## Veri boşlukları
 
-OPSSAT-AD: toplam eksik oran %0,16; 42/2123 parçada en az bir boşluk; 34 boşluk, uzunluk medyanı 12, P95 24, en uzun 25 örnek; tek örneklik boşluk 0.
+OPSSAT-AD: toplam eksik oran %0,16; 34/2123 parçada en az bir boşluk; 34 boşluk, uzunluk medyanı 12, P95 24, en uzun 25 örnek; tek örneklik boşluk 0.
 
 Bizim low: ayarlanan kayıp olasılığı %0,0 (kanal başına bağımsız); ölçülen ortalama %0,00, boşluk yok.
 Bizim high: ayarlanan kayıp olasılığı %1,0 (kanal başına bağımsız); ölçülen ortalama %1,02, 649 boşluk, en uzun 2 örnek.
