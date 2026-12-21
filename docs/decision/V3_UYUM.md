@@ -17,7 +17,7 @@
 | V3 hedefi | Depodaki durum | Eksik |
 |---|---|---|
 | 1. Olay–eylem sözlüğü ve güvenlik kuralları | Tamam: `contract_v0.json`, D1.3, D1.4 | M1 danışman gözden geçirme kaydı boş |
-| 2. Simülatör ve rollout etiketleyici; hücre başına ≥ 300 test senaryosu, ≥ 100 çift | Kısmen: `sim.py`, `labeler.py`, `pairs.py`; 48 hücre (3 arıza × 2 şiddet × 2 gürültü × 4 mesafe); test bölümünde hücre başına 50 çift (100 senaryo) + 10 D4 çifti | Örneklem V3'ün altında (§4.3); OPSSAT-AD ile gözlem modeli ayarı yok (§4.9) |
+| 2. Simülatör ve rollout etiketleyici; hücre başına ≥ 300 test senaryosu, ≥ 100 çift | Kısmen: `sim.py`, `labeler.py`, `pairs.py`; 48 hücre (3 arıza × 2 şiddet × 2 gürültü × 4 mesafe); test bölümünde hücre başına 50 çift (100 senaryo) + 10 D4 çifti | Örneklem V3'ün altında (§4.3); OPSSAT-AD karşılaştırması yapıldı, düzeyler veri aralığında (§4.9) |
 | 3. LM motorunun Python tamsayı referansıyla %100 bit-exact doğrulanması | Tamam (Verilator, Icarus): lm_s0 ve gru_s0 1.920 adım, 0 fark; decision_top 1.152 adım; kapı düzeyi netlist 24/24 | V3 Vivado xsim diyor; xsim'de tekrar koşulmadı |
 | 4. Dört yöntem, ≥ 3 tohum, olay mesafesine bağlı kalite–maliyet eğrisi | Kısmen: GRU ve LM 3'er tohum; dört yöntem yalnız doğrulama bölümünde karşılaştırıldı | Test bölümü, geçmiş ablasyonu, maliyet ekseniyle birleşik eğri |
 | 5. LM RTL, GRU hls4ml; güvenlik denetleyicisi yasak eylem uygulamaz; RTL karar süresi ≤ 10 ms | LM RTL tamam; denetleyici 73.728 vektörde 0 hata; karar süresi simülasyonda LM 31.278 çevrim (25 MHz'te 1,25 ms), GRU 20.966 çevrim | GRU şu an ortak motorda çalışıyor, hls4ml gerçeklemesi yok; Vivado sentezi yok |
@@ -57,7 +57,7 @@ Test bölümü henüz açılmadığı için bu farklar şimdi giderilebilir. Her
 
 **4.8 Saat.** V3 hedefi 100 MHz. Açık kaynak yerleşim (DSP'siz) LM'i 25 MHz'te kapatıyor (Fmax 26,5 MHz). Kabul ölçütü karar süresi (≤ 10 ms) olduğundan bu bir başarısızlık değil; DSP'li Vivado sentezi ve gerekirse motorun kritik yoluna pipeline ile yeniden ölçülecek.
 
-**4.9 OPSSAT-AD.** V3, gözlem modelinin (gürültü, veri boşlukları, anomali süreleri) OPSSAT-AD dağılımlarına göre ayarlanmasını ister. Uygulamada gürültü ve veri kaybı elle seçilmiş iki düzeyde (D1.3). Eksik iş.
+**4.9 OPSSAT-AD.** V3, gözlem modelinin (gürültü, veri boşlukları, anomali süreleri) OPSSAT-AD dağılımlarına göre ayarlanmasını ister. Uygulamada gürültü ve veri kaybı elle seçilmiş iki düzeyde (D1.3). *Yapıldı (21 Aralık 2026):* `make dec-opssat` (`sw/decision/opssat_compare.py`, sonuç `docs/decision/sonuclar/opssat_ad.md`). Aynı tahminciler iki veriye uygulandı. Gürültü/aralık oranında iki düzeyimiz OPSSAT-AD'nin tipik değerini iki yandan sarıyor (OPSSAT-AD medyanı 0,011; bizim low 0,004–0,008, high 0,011–0,030) ve ikisi de verinin aralığında. Veri kaybı düzeyleri (%0 ve %1) parça aralığında (%0–62,5; toplamda %0,16). Kurala göre derlem değişmiyor. Fark olarak kalan: OPSSAT-AD'deki boşluklar seyrek ama çok örneklik (12–25 örnek), bizimki tek örneklik ve bağımsız; OPSSAT-AD anomali parçaları bizim 80 s'lik bölümümüzden uzun, bizde BAT/SEN arızası bölüm boyunca sürüyor. Kanallar güç alt sistemi değil (manyetometre, fotodiyot).
 
 **4.10 Bağımlı değişkenler.** V3'ün birincil ölçütleri: (i) güvenlik katmanından önceki ham önerinin yasak veya tehlikeli olma oranı, (ii) kaçırılan arıza oranı, (iii) toparlanma süresi. Uygulamanın birincil ölçütleri yanlış eylem oranı (H1) ve ayırt etme oranı (H2). *Yapıldı:* üç V3 ölçütü D1.5 §5'e eklendi; hesaplanmaları eksik.
 
@@ -72,7 +72,7 @@ V3'ün kalan işleri (xsim, hls4ml/Vitis HLS, MicroBlaze V ve Vitis, Vivado gü�
 3. **Vivado (Windows):** decision_top'un LM, GRU, FSM ve kural yapılandırmaları için sentez ve yerleşim (DSP'li Fmax, kaynak, güç tahmini); xsim'de bit-exact tekrar (Hedef 3).
 4. **hls4ml GRU** ve C simülasyonuyla kalite ölçümü (Hedef 5).
 5. **MicroBlaze V b1/b2:** dört yöntemin tamsayı C gerçeklemesi, çevrim sayacıyla gecikme ve titreşim (Hedef 6, H3).
-6. **OPSSAT-AD** dağılımlarıyla gözlem modeli ayarı (Hedef 2).
+6. ~~**OPSSAT-AD** dağılımlarıyla gözlem modeli ayarı (Hedef 2).~~ Yapıldı, derlem değişmiyor (§4.9).
 7. **Test bölümü:** bir kez açılır; geçmiş ablasyonu, H1–H3 testleri, kalite–maliyet eğrisi (Hedef 4).
 8. **Kart** (V3'e göre en geç 7. ay): kartta gecikme, titreşim, kaynak ve güç ölçümleri (Faaliyet 5).
 

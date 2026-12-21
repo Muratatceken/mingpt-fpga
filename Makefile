@@ -13,7 +13,7 @@ RTL    = $(shell cat scripts/files.f)
         zoo-train zoo-quant zoo-sim zoo-synth zoo-pipeline zoo-fuzz zoo-arith zoo-dse paper \
         nexys nexys-sim nexys-all nexys-fuzz nexys-icarus nexys-netlist nexys-synth nexys-bit nexys-prog nexys-pnr xc7-toolchain lowbit sunum-yerel cpu-baseline \
         dec-test dec-data dec-train dec-pkg dec-units dec-export dec-sim dec-long dec-top dec-synth dec-pnr dec-netlist dec-eval dec-drift dec-finalize dec-m1 \
-        dec-benchmark dec-coverage dec-closed-loop dec-ablation dec-freeze dec-softcore dec-fx dec-closed dec-diffverify dec-hw dec-final el-kitabi defter
+        dec-benchmark dec-coverage dec-closed-loop dec-ablation dec-freeze dec-softcore dec-fx dec-closed dec-diffverify dec-hw dec-final el-kitabi defter dec-opssat
 
 all: test-arith sim selftest
 
@@ -140,6 +140,9 @@ report:
 gelisim:           # tarihsel gelişim raporu -> report/gelisim/gelisim_raporu.pdf (tablolar model/zoo/*.json ve git log'dan)
 	cd report/gelisim && $(PYTHON) veri.py && latexmk -xelatex -interaction=nonstopmode -outdir=build gelisim_raporu.tex \
 	  && cp build/gelisim_raporu.pdf gelisim_raporu.tmp.pdf && mv gelisim_raporu.tmp.pdf gelisim_raporu.pdf
+
+dec-opssat:        # V3 §4.9: gözlem modeli (gürültü, boşluk, anomali süresi) ile OPSSAT-AD karşılaştırması
+	scripts/get_opssat_ad.sh && $(PYTHON) sw/decision/opssat_compare.py
 
 defter:            # tek kararın baştan sona sayıları -> report/defter/defter.pdf (RTL=1: C ve RTL ile de koşturur)
 	cd report/defter && $(PYTHON) defter.py $(if $(RTL),--rtl) && latexmk -xelatex -interaction=nonstopmode -outdir=build defter.tex \

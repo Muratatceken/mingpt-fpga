@@ -245,7 +245,7 @@ Sonuçlar `model/fbseq/gpu/*.json` ve `/content/faz0_results.zip`'te; tablolar h
 - [x] LM motorunun tamsayı referansla bit-exact doğrulanması, Verilator/Icarus (Hedef 3)
 - [x] GRU ve LM, 3 tohum; doğrulama bölümünde dört yöntem (Hedef 4, kısmen)
 - [ ] Danışman kararları: etiketleyici kaybı ve devamı, örneklem, FSM geçmiş derinliği, bağlam taraması (V3_UYUM §4)
-- [ ] OPSSAT-AD dağılımlarıyla gözlem modeli ayarı (Hedef 2)
+- [x] OPSSAT-AD dağılımlarıyla gözlem modeli karşılaştırması (Hedef 2): düzeyler veri aralığında, derlem değişmiyor (`make dec-opssat`)
 - [ ] Vivado xsim'de bit-exact tekrar (Hedef 3); Vivado sentezi ve yerleşimi, DSP'li Fmax, güç analizi
 - [ ] GRU'nun hls4ml ile gerçeklenmesi (Hedef 5)
 - [ ] Dört yöntemin MicroBlaze V b1/b2 gerçeklemeleri, gecikme ve titreşim (Hedef 6, H3)
